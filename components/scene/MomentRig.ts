@@ -14,7 +14,7 @@ import {
 import poses from '@/content/scene/opened-poses.json';
 import type { Vec3 } from '@/content/scene/cameras';
 import { quadMatrix3d, type Pt } from '@/content/scene/screenAffine';
-import { foldOrder, holeOf } from './lean';
+import { foldOrder, holeOf, viewOf } from './lean';
 import { setOpenedBake } from './materials';
 import { dimsFor, OUT, REST, stepMoment, type Moment } from './moment';
 import { meshKey } from './moverParts';
@@ -508,12 +508,13 @@ export class MomentRig {
     materials.phoneScreen.uniforms.openMix!.value = this.video ? this.moments.phone.clip : 0;
     // The seat's residual holds only from the seat: it fades as the view leans in.
     const lean = Math.max(0, ...LEAN_IDS.map((id) => eased[id]));
+    const view = viewOf(this.lean());
     for (const s of statics) {
       s.uniforms.dim!.value = dims.statics;
       if (s.uniforms.residualWeight) s.uniforms.residualWeight.value = 1 - lean;
       // A lean-in is shown day-lit inside its hole, as far as it has travelled.
       if (s.uniforms.viewK) {
-        s.uniforms.viewK.value = lean;
+        s.uniforms.viewK.value = view;
         s.uniforms.viewHole!.value = 1;
       }
     }

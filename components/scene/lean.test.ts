@@ -6,6 +6,7 @@ import {
   blendCam,
   foldOrder,
   holeOf,
+  viewOf,
   leanCamera,
   leanView,
   type CamState,
@@ -116,5 +117,18 @@ describe('the order lean-ins fold in', () => {
         { id: 'monitor', k: 0.3 },
       ]),
     ).toEqual({ id: 'monitor', k: 0.3 });
+  });
+});
+
+describe('viewOf', () => {
+  it("is the hole's own lean-in, as far as it has travelled: one going back never lights the next one's hole", () => {
+    expect(viewOf([])).toBe(0);
+    // the board going back (0.9), the CV on its way (0.2): the CV's hole is day-lit at 0.2
+    expect(
+      viewOf([
+        { id: 'board', k: 0.9 },
+        { id: 'cv', k: 0.2 },
+      ]),
+    ).toBe(0.2);
   });
 });
