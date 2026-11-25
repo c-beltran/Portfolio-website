@@ -90,3 +90,69 @@ export function spunPose(pose: Pose, centre: Vec3, q: THREE.Quaternion): Pose {
     quaternion: rotation.toArray() as Pose['quaternion'],
   };
 }
+
+type Box = { left: number; top: number; width: number; height: number };
+const tmp = new THREE.Vector3();
+
+/** Where points (in the pivot's axes) land on the canvas, in px from its top left, at a pose. */
+export function outlineOf(
+  cam: THREE.Camera,
+  view: { width: number; height: number },
+  points: readonly (readonly number[])[],
+  pose: Pose,
+) {
+  const q = new THREE.Quaternion(...pose.quaternion);
+  const at = new THREE.Vector3(...pose.position);
+  const o = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+  for (const p of points) {
+    tmp.set(p[0]!, p[1]!, p[2]!).applyQuaternion(q).add(at).project(cam);
+    const [x, y] = [((tmp.x + 1) / 2) * view.width, ((1 - tmp.y) / 2) * view.height];
+    o.left = Math.min(o.left, x);
+    o.right = Math.max(o.right, x);
+    o.top = Math.min(o.top, y);
+    o.bottom = Math.max(o.bottom, y);
+  }
+  return o;
+}
+
+/**
+ * The pose that lays an object's outline in a box: moved along its line from the eye until the
+ * outline fills the box on one side, and turned about the eye until it is centred, the turn taking
+ * the object with it so the eye sees the same side. The outline is the object's own, so a close,
+ * wide-angle view (a wide window's slot) still fills the box as the still's art does.
+ */
+export function fitOutline(o: {
+  cam: THREE.Camera;
+  view: { width: number; height: number };
+  /** The object's points at its opened pose, in the pivot's axes. */
+  points: readonly (readonly number[])[];
+  start: Pose;
+  /** The box, in px from the canvas's top left. */
+  box: Box;
+}): Pose {
+  const eye = o.cam.getWorldPosition(new THREE.Vector3());
+  let pos = new THREE.Vector3(...o.start.position);
+  let q = new THREE.Quaternion(...o.start.quaternion);
+  const pose = (): Pose => ({
+    position: pos.toArray() as Vec3,
+    quaternion: q.toArray() as Pose['quaternion'],
+  });
+  const [cx, cy] = [o.box.left + o.box.width / 2, o.box.top + o.box.height / 2];
+  for (let i = 0; i < 8; i++) {
+    const r = outlineOf(o.cam, o.view, o.points, pose());
+    const k = Math.max((r.right - r.left) / o.box.width, (r.bottom - r.top) / o.box.height);
+    const [dx, dy] = [cx - (r.left + r.right) / 2, cy - (r.top + r.bottom) / 2];
+    if (Math.abs(k - 1) < 1e-4 && Math.hypot(dx, dy) < 0.05) break;
+    // as large as the box on its fuller side: size goes as one over the distance
+    const dist = pos.distanceTo(eye) * k;
+    // turned about the eye so the outline's centre moves onto the box's
+    const from = pos.clone().sub(eye).normalize();
+    const s = pos.clone().project(o.cam);
+    s.x += (2 * dx) / o.view.width;
+    s.y -= (2 * dy) / o.view.height;
+    const to = s.unproject(o.cam).sub(eye).normalize();
+    q = new THREE.Quaternion().setFromUnitVectors(from, to).multiply(q);
+    pos = eye.clone().addScaledVector(to, dist);
+  }
+  return pose();
+}

@@ -1,7 +1,15 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import poses from '@/content/scene/opened-poses.json';
-import { blendPose, presentPose, projectedHeight, spunPose, type Pose } from './present';
+import {
+  blendPose,
+  fitOutline,
+  outlineOf,
+  presentPose,
+  projectedHeight,
+  spunPose,
+  type Pose,
+} from './present';
 
 /**
  * The pose an object takes in front of the panel's slot: the canonical
@@ -112,5 +120,55 @@ describe('spunPose', () => {
     expect(new THREE.Quaternion(...out.quaternion).angleTo(q)).toBeLessThan(1e-9);
     const still = spunPose(pose, [1, 0, 0], q);
     expect(still.position).toEqual([1, 0, 0]);
+  });
+});
+
+describe('fitOutline', () => {
+  // the camera as above; a long box (a car's proportions) of points around its pivot
+  const cam = new THREE.PerspectiveCamera(50, 1000 / 800, 0.05, 20);
+  cam.updateMatrixWorld();
+  cam.updateProjectionMatrix();
+  const view = { width: 1000, height: 800 };
+  const points: [number, number, number][] = [];
+  for (const x of [-0.1, 0.1])
+    for (const y of [-0.03, 0.04]) for (const z of [-0.04, 0.04]) points.push([x, y, z]);
+  const turned = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3, 0.5, 0));
+  const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(1.5);
+
+  for (const [name, at] of [
+    ['on the axis, close up', [0, 0, -0.2]],
+    ['off the axis, up and to the right', [0.12, 0.08, -0.25]],
+  ] as const)
+    it(`${name}: the outline fills the box on one side and is centred in it`, () => {
+      const start: Pose = { position: [...at], quaternion: turned.toArray() as Pose['quaternion'] };
+      const box = { left: 560, top: 180, width: 360, height: 220 };
+      const pose = fitOutline({ cam, view, points, start, box });
+      const o = outlineOf(cam, view, points, pose);
+      expect(o.right - o.left).toBeLessThanOrEqual(box.width + 1.5);
+      expect(o.bottom - o.top).toBeLessThanOrEqual(box.height + 1.5);
+      expect(
+        Math.min(Math.abs(o.right - o.left - box.width), Math.abs(o.bottom - o.top - box.height)),
+      ).toBeLessThan(1.5);
+      near((o.left + o.right) / 2, box.left + box.width / 2);
+      near((o.top + o.bottom) / 2, box.top + box.height / 2);
+    });
+
+  it('keeps the side the eye sees: the turn follows the move about the eye', () => {
+    const start: Pose = {
+      position: [0, 0, -0.3],
+      quaternion: turned.toArray() as Pose['quaternion'],
+    };
+    const pose = fitOutline({
+      cam,
+      view,
+      points,
+      start,
+      box: { left: 600, top: 100, width: 300, height: 200 },
+    });
+    const seen = (p: Pose) =>
+      v(p.position)
+        .normalize()
+        .applyQuaternion(new THREE.Quaternion(...p.quaternion).invert());
+    expect(seen(pose).angleTo(seen(start))).toBeLessThan(1e-6);
   });
 });
