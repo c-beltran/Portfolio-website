@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './fixtures';
-import { drawerButton, gotoDesk, path } from './desk';
+import { atNight, brightness, drawerButton, gotoDesk, path } from './desk';
 
 /**
  * Coming forward in the live preview: the 3D
@@ -389,5 +389,32 @@ test.describe('spinning live', () => {
     await expect
       .poll(async () => (await spinHook(page)).turn, { timeout: LONG })
       .toBeCloseTo(Math.PI / 3, 1);
+  });
+});
+
+test.describe('coming forward live, lit for viewing', () => {
+  test.skip(({ isMobile }) => isMobile, 'desktop preview');
+  test.slow();
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('?tier=2: at night with the lamp on, the car out is as bright as by day', async ({
+    page,
+  }) => {
+    const lit = async () => {
+      await expect(canvas(page)).toHaveAttribute('data-settled', 'car', { timeout: LONG });
+      await page.waitForTimeout(1000);
+      const a = (await page.locator('.opened[data-id="car"] .opened__art').boundingBox())!;
+      const at = (fx: number, fy: number) =>
+        brightness(page, a.x + a.width * fx, a.y + a.height * fy);
+      return (await at(0.54, 0.1)) + (await at(0.54, 0.55));
+    };
+    await gotoDesk(page, '/cars?tier=2&weather=clear&time=day');
+    await waitLive(page);
+    const day = await lit();
+    await atNight(page);
+    await gotoDesk(page, '/cars?tier=2&weather=clear');
+    await waitLive(page);
+    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('lamp');
+    expect(await lit()).toBeGreaterThan(day * 0.9);
   });
 });

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from './fixtures';
-import { clickFelt, drawerButton, gotoDesk, hotspot, panelTitle, path } from './desk';
+import { atNight, clickFelt, drawerButton, gotoDesk, hotspot, panelTitle, path } from './desk';
 
 /**
  * Coming forward in Tier 1: every object comes out beside the panel, or the view leans in to its
@@ -469,4 +469,17 @@ test.describe('coming forward, portrait', () => {
       expect(a.y + a.height, o.id).toBeLessThanOrEqual(p.y + 0.5);
     }
   });
+});
+
+test.describe('what comes forward is lit for viewing', () => {
+  test.skip(({ isMobile }) => isMobile, 'once is enough');
+
+  for (const slug of ['cars', 'travel'])
+    test(`at night with the lamp on, /${slug} is drawn from its day art`, async ({ page }) => {
+      await atNight(page);
+      await gotoDesk(page, `/${slug}`);
+      expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('lamp');
+      await drawn(page);
+      await expect(canvas(page)).toHaveAttribute('data-src', /-day-/);
+    });
 });

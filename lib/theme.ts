@@ -126,5 +126,7 @@ export function themeCss(): string {
     `:root[data-time="night"]{${vars('lamp')};color-scheme:dark}`,
     `:root[data-theme="day"]{${paper('day')}}`,
     `:root[data-theme="lamp"]{${paper('lamp')}}`,
+    // What is open is drawn from the day render at any hour (Opened.tsx): its paper is the day one.
+    `:root{--open-paper:${TOKENS.day.screenPaper};--open-ink:${TOKENS.day.screenInk}}`,
   ].join('\n');
 }

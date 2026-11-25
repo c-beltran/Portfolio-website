@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './fixtures';
-import { drawerButton, gotoDesk, path } from './desk';
+import { atNight, brightness, drawerButton, gotoDesk, path } from './desk';
 
 /**
  * Leaning in, in the live preview: the camera moves from the seat to stand square to the monitor's
@@ -176,5 +176,30 @@ test.describe('leaning in live', () => {
     await page.mouse.move(1275, 400);
     await page.waitForTimeout(1500);
     expect(await gx(page)).toBeCloseTo(0, 1);
+  });
+});
+
+test.describe('leaning in live, lit for viewing', () => {
+  test.skip(({ isMobile }) => isMobile, 'desktop preview');
+  test.slow();
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('?tier=2: at night with the lamp on, the board leaned in to is as bright as by day', async ({
+    page,
+  }) => {
+    const lit = async () => {
+      await expect(canvas(page)).toHaveAttribute('data-settled', 'board', { timeout: LONG });
+      await page.waitForTimeout(1000);
+      const a = (await page.locator('.opened[data-id="board"] .opened__art').boundingBox())!;
+      return brightness(page, a.x + a.width / 2, a.y + a.height / 2, Math.round(a.height * 0.6));
+    };
+    await gotoDesk(page, '/travel?tier=2&weather=clear&time=day');
+    await waitLive(page);
+    const day = await lit();
+    await atNight(page);
+    await gotoDesk(page, '/travel?tier=2&weather=clear');
+    await waitLive(page);
+    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('lamp');
+    expect(await lit()).toBeGreaterThan(day * 0.9);
   });
 });

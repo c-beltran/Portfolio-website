@@ -326,6 +326,7 @@ export class MomentRig {
     for (const s of this.s.statics) {
       s.uniforms.dim!.value = 0;
       if (s.uniforms.residualWeight) s.uniforms.residualWeight.value = 1;
+      if (s.uniforms.viewK) s.uniforms.viewK.value = 0;
     }
   }
 
@@ -398,6 +399,8 @@ export class MomentRig {
         if (mat.uniforms.dim) mat.uniforms.dim.value = dims.movers[id];
         // The screens' light is kept where they are seen from the seat; a lifted object is not a screen.
         if (mat.uniforms.keepK) mat.uniforms.keepK.value = k > 0 ? 0 : 1;
+        // What comes forward is shown day-lit, easing in as it lifts.
+        if (mat.uniforms.viewK) mat.uniforms.viewK.value = k;
       }
       // Until its opened bake has arrived the placeholder is black: keep the rest bake showing.
       materials[id].uniforms.openMix!.value = m.loaded ? clip : 0;
@@ -412,6 +415,11 @@ export class MomentRig {
     for (const s of statics) {
       s.uniforms.dim!.value = dims.statics;
       if (s.uniforms.residualWeight) s.uniforms.residualWeight.value = 1 - lean;
+      // A lean-in is shown day-lit inside its hole, as far as it has travelled.
+      if (s.uniforms.viewK) {
+        s.uniforms.viewK.value = lean;
+        s.uniforms.viewHole!.value = 1;
+      }
     }
     this.mixer.update(0);
     const shown = this.open ?? this.last ?? 'kit';

@@ -30,7 +30,8 @@ const SpinView = lazy<ComponentType<SpinViewProps>>(() =>
   })),
 );
 
-type Mode = 'day' | 'lamp';
+/** What is open is shown well lit at any hour: its day render, whatever the room's light. */
+const MODE = 'day' as const;
 
 // A 1×1 AVIF: whether this browser decodes AVIF (once per page).
 const AVIF_PROBE =
@@ -52,8 +53,8 @@ function widthFor(id: OpenedId, cssWidth: number): number {
   return ws.find((w) => w >= cssWidth * devicePixelRatio) ?? ws[ws.length - 1]!;
 }
 
-async function urlFor(id: OpenedId, mode: Mode, cssWidth: number) {
-  return artSrc(id, mode, widthFor(id, cssWidth), (await avifOk()) ? 'avif' : 'webp');
+async function urlFor(id: OpenedId, cssWidth: number) {
+  return artSrc(id, MODE, widthFor(id, cssWidth), (await avifOk()) ? 'avif' : 'webp');
 }
 
 /**
@@ -63,10 +64,9 @@ async function urlFor(id: OpenedId, mode: Mode, cssWidth: number) {
 const warmed = new Set<string>();
 export function prefetchArt(id: string) {
   if (!(OPENED_IDS as readonly string[]).includes(id)) return;
-  const mode: Mode = document.documentElement.dataset.theme === 'lamp' ? 'lamp' : 'day';
   // The slot is the window less the panel (wide) or the full width (portrait): near enough to pick.
   const box = innerWidth / innerHeight <= 1.2 ? innerWidth : innerWidth - 460;
-  void urlFor(id as OpenedId, mode, box * 0.88).then((url) => {
+  void urlFor(id as OpenedId, box * 0.88).then((url) => {
     if (warmed.has(url)) return;
     warmed.add(url);
     new Image().src = url;
@@ -76,9 +76,9 @@ export function prefetchArt(id: string) {
 /**
  * Draws the opened render into a canvas sized to its box, so it is never the
  * page's largest element (an <img> would be, on a section route). Picks 800 or 1600 px by
- * the box and the pixel ratio, AVIF where it decodes; redraws on resize and on a mode change.
+ * the box and the pixel ratio, AVIF where it decodes; redraws on resize.
  */
-function useArtCanvas(id: OpenedId, mode: Mode) {
+function useArtCanvas(id: OpenedId) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -93,9 +93,10 @@ function useArtCanvas(id: OpenedId, mode: Mode) {
       canvas.height = Math.max(1, Math.round(r.height * devicePixelRatio));
       canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
       canvas.dataset.drawn = 'true';
+      canvas.dataset.src = img.src;
     };
     const load = async () => {
-      const url = await urlFor(id, mode, canvas.getBoundingClientRect().width);
+      const url = await urlFor(id, canvas.getBoundingClientRect().width);
       if (gone || url === want) return draw();
       want = url;
       const next = new Image();
@@ -116,11 +117,11 @@ function useArtCanvas(id: OpenedId, mode: Mode) {
       gone = true;
       ro.disconnect();
     };
-  }, [id, mode]);
+  }, [id]);
   return ref;
 }
 
-type Props = { id: OpenedId; mode: Mode; leaving?: boolean };
+type Props = { id: OpenedId; leaving?: boolean };
 
 /**
  * The object that came forward, or the face the view leaned in to: its render in a slot on its own
@@ -128,8 +129,8 @@ type Props = { id: OpenedId; mode: Mode; leaving?: boolean };
  * feathers into the dimmed desk. Decorative: the
  * panel carries the words, so it is hidden from assistive tech. A click on it keeps it out.
  */
-export function Opened({ id, mode, leaving }: Props) {
-  const ref = useArtCanvas(id, mode);
+export function Opened({ id, leaving }: Props) {
+  const ref = useArtCanvas(id);
   // The still view's spin: off until the first grab, then loading, then the 3D object over the
   // picture (or the picture stays, if it can't load). The live view draws its own.
   const [spin3d, setSpin3d] = useState<'off' | 'loading' | 'ready' | 'failed'>('off');
@@ -168,7 +169,7 @@ export function Opened({ id, mode, leaving }: Props) {
             <Suspense fallback={null}>
               <SpinView
                 id={id}
-                mode={mode}
+                mode={MODE}
                 onReady={() => setSpin3d('ready')}
                 onFail={() => setSpin3d('failed')}
               />

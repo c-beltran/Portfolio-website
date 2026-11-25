@@ -1210,8 +1210,8 @@ html:has(.desk-still) body {
 }
 
 .face--cv {
-  background: var(--screen-paper);
-  color: var(--screen-ink);
+  background: var(--open-paper);
+  color: var(--open-ink);
   font-size: max(12px, 4cqh);
 }
 
@@ -1232,11 +1232,6 @@ html:has(.desk-still) body {
   text-align: center;
   font-size: max(11px, 5cqh);
   line-height: 1.15;
-}
-
-:root[data-theme='lamp'] .face--diploma {
-  background: #2a2115;
-  color: #eadcc2;
 }
 
 .face--diploma .face__college {

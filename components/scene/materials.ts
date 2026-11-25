@@ -221,6 +221,10 @@ export function bakedMaterial(day: THREE.Texture, lamp: THREE.Texture, opts: Pro
       // y down); an all-zero one keeps nothing. keepK 0 turns the keep off (an object lifted out).
       lightKeep: { value: Array.from({ length: 12 }, () => new THREE.Vector2(0, 0)) },
       keepK: { value: 1 },
+      // What is open is shown day-lit (0 the room's light … 1 the plain day bake); with viewHole
+      // only inside the dim's hole (a lean-in).
+      viewK: { value: 0 },
+      viewHole: { value: 0 },
     });
   const world = !!(probe || residual || opts.light);
   const fragment = [
@@ -241,6 +245,13 @@ export function bakedMaterial(day: THREE.Texture, lamp: THREE.Texture, opts: Pro
           'uniform vec4 dimClear;',
           'uniform float dimFeather;',
           'uniform float dimClearK;',
+          // inside the lean-in's hole (drawing-buffer px), feathered; none for a zero-area rect
+          'float clearAt(vec2 p) {',
+          '  if (dimClear.z <= dimClear.x || dimClear.w <= dimClear.y) return 0.0;',
+          '  vec2 lo = smoothstep(dimClear.xy, dimClear.xy + dimFeather, p);',
+          '  vec2 hi = 1.0 - smoothstep(dimClear.zw - dimFeather, dimClear.zw, p);',
+          '  return lo.x * lo.y * hi.x * hi.y;',
+          '}',
         ]
       : []),
     ...(opts.opened
@@ -269,6 +280,8 @@ export function bakedMaterial(day: THREE.Texture, lamp: THREE.Texture, opts: Pro
           'uniform mat4 lightViewProj;',
           'uniform vec2 lightKeep[12];',
           'uniform float keepK;',
+          'uniform float viewK;',
+          'uniform float viewHole;',
           // inside is to the right of a → b (clockwise on screen, y down); a soft edge as the
           // still's mask blur
           'float edgeIn(vec2 m, vec2 a, vec2 b) {',
@@ -328,18 +341,25 @@ export function bakedMaterial(day: THREE.Texture, lamp: THREE.Texture, opts: Pro
           '      keepQuad(m, lightKeep[8], lightKeep[9], lightKeep[10], lightKeep[11])));',
           '  keep *= keepK;',
           '  base.rgb = mix(sRGBTransferEOTF(vec4(s, 1.0)).rgb, base.rgb, keep);',
+          // lit for viewing: the day bake as rendered, without the room's light or the lamp
+          '  vec4 plain = texture2D(day, vUv);',
+          ...(opts.opened
+            ? [
+                '  vec4 openedDay = texture2D(openDay, vUv);',
+                '  if (openDecode > 0.5) openedDay = sRGBTransferEOTF(openedDay);',
+                '  plain = mix(plain, openedDay, openMix);',
+              ]
+            : []),
+          '  float viewHere = viewK;',
+          ...(opts.dim ? ['  if (viewHole > 0.5) viewHere *= clearAt(gl_FragCoord.xy);'] : []),
+          '  base.rgb = mix(base.rgb, plain.rgb, viewHere);',
         ]
       : []),
     // In sRGB, as CSS brightness() dims the Tier 1 still, so the two tiers dim alike.
     ...(opts.dim
       ? [
           '  float dimHere = dim;',
-          '  if (dimClear.z > dimClear.x && dimClear.w > dimClear.y) {',
-          '    vec2 p = gl_FragCoord.xy;',
-          '    vec2 lo = smoothstep(dimClear.xy, dimClear.xy + dimFeather, p);',
-          '    vec2 hi = 1.0 - smoothstep(dimClear.zw - dimFeather, dimClear.zw, p);',
-          '    dimHere *= 1.0 - dimClearK * lo.x * lo.y * hi.x * hi.y;',
-          '  }',
+          '  dimHere *= 1.0 - dimClearK * clearAt(gl_FragCoord.xy);',
           `  base.rgb = sRGBTransferEOTF(vec4(sRGBTransferOETF(base).rgb * (1.0 - ${(1 - DIM_LEVEL).toFixed(2)} * dimHere), 1.0)).rgb;`,
         ]
       : []),

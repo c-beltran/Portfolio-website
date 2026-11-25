@@ -127,14 +127,17 @@ test.describe('spinning in the still view', () => {
     await expect(page.locator('.opened[data-id="car"]')).not.toHaveAttribute('data-spun', /.*/);
   });
 
-  test('the lamp switch while spun swaps its light', async ({ page }) => {
+  test('at night the spun car is lit for viewing, and the lamp switch leaves it so', async ({
+    page,
+  }) => {
     await atNight(page);
     await gotoDesk(page, '/cars');
     await grab(page);
     await page.mouse.up();
-    await expect(view(page)).toHaveAttribute('data-spin-mode', 'lamp');
+    await expect(view(page)).toHaveAttribute('data-spin-mode', 'day');
     await drawerLamp(page).focus();
     await page.keyboard.press('Enter');
+    await page.waitForTimeout(800);
     await expect(view(page)).toHaveAttribute('data-spin-mode', 'day');
   });
 
@@ -157,20 +160,6 @@ test.describe('spinning in the still view', () => {
     await page.waitForTimeout(1500);
     await expect(spun(page)).not.toHaveAttribute('data-spun', /.*/);
     await expect(spun(page)).toHaveAttribute('data-spun', 'true', { timeout: 15_000 });
-  });
-
-  test('the lamp switch keeps the old light until the new paint comes', async ({ page }) => {
-    await atNight(page);
-    await slow(page, 'car-open-day.webp');
-    await gotoDesk(page, '/cars');
-    await grab(page);
-    await page.mouse.up();
-    await expect(view(page)).toHaveAttribute('data-spin-mode', 'lamp');
-    await drawerLamp(page).focus();
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(1000);
-    await expect(view(page)).toHaveAttribute('data-spin-mode', 'lamp');
-    await expect(view(page)).toHaveAttribute('data-spin-mode', 'day', { timeout: 15_000 });
   });
 
   test('if its paint fails, the picture stays', async ({ page }) => {
