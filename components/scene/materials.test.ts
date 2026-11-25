@@ -183,14 +183,17 @@ describe("the window's weather and the room's light", () => {
     expect(at('s = 1.0 - (1.0 - s) * (1.0 - pool);')).toBeLessThan(at('float dimHere = dim;'));
   });
 
-  it('keeps the screens out of the light, as the still does (three rects, none by default)', () => {
+  it('keeps the screens out of the light along their outlines (three quads, none by default)', () => {
     const m = bakedMaterial(t(), t(), { light: true });
-    const keep = m.uniforms.lightKeep!.value as THREE.Vector4[];
-    expect(keep).toHaveLength(3);
+    const keep = m.uniforms.lightKeep!.value as THREE.Vector2[];
+    expect(keep).toHaveLength(12);
     expect(keep.every((v) => v.length() === 0)).toBe(true);
-    expect(m.fragmentShader).toContain('uniform vec4 lightKeep[3];');
-    expect(m.fragmentShader).toContain(
-      'base.rgb = mix(sRGBTransferEOTF(vec4(s, 1.0)).rgb, base.rgb, keep);',
+    expect(m.uniforms.keepK!.value).toBe(1);
+    expect(m.fragmentShader).toContain('uniform vec2 lightKeep[12];');
+    const f = m.fragmentShader;
+    expect(f.indexOf('keep *= keepK;')).toBeGreaterThan(0);
+    expect(f.indexOf('keep *= keepK;')).toBeLessThan(
+      f.indexOf('base.rgb = mix(sRGBTransferEOTF(vec4(s, 1.0)).rgb, base.rgb, keep);'),
     );
   });
 

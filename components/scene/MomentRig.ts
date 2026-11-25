@@ -396,6 +396,8 @@ export class MomentRig {
         // The residual is exact only where the object rests; it fades off it as it lifts.
         if (mat.uniforms.residualWeight) mat.uniforms.residualWeight.value = 1 - k;
         if (mat.uniforms.dim) mat.uniforms.dim.value = dims.movers[id];
+        // The screens' light is kept where they are seen from the seat; a lifted object is not a screen.
+        if (mat.uniforms.keepK) mat.uniforms.keepK.value = k > 0 ? 0 : 1;
       }
       // Until its opened bake has arrived the placeholder is black: keep the rest bake showing.
       materials[id].uniforms.openMix!.value = m.loaded ? clip : 0;
