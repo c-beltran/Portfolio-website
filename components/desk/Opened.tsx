@@ -65,8 +65,11 @@ const warmed = new Set<string>();
 export function prefetchArt(id: string) {
   if (!(OPENED_IDS as readonly string[]).includes(id)) return;
   // The slot is the window less the panel (wide) or the full width (portrait): near enough to pick.
-  const box = innerWidth / innerHeight <= 1.2 ? innerWidth : innerWidth - 460;
-  void urlFor(id as OpenedId, box * 0.88).then((url) => {
+  const portrait = innerWidth / innerHeight <= 1.2;
+  const box = portrait
+    ? innerWidth * 0.88
+    : (innerWidth - 460) * (isLean(id as OpenedId) ? 0.88 : 0.72);
+  void urlFor(id as OpenedId, box).then((url) => {
     if (warmed.has(url)) return;
     warmed.add(url);
     new Image().src = url;

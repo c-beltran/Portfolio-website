@@ -942,6 +942,15 @@ html:has(.desk-still) body {
   pointer-events: auto;
 }
 
+/* On a wide window an object stays a comfortable size beside the panel, however wide the window;
+   a lean-in is a framed view and keeps the slot. Portrait keeps its own rule. */
+@media not (max-aspect-ratio: 6/5) {
+  .opened[data-kind='mover'] .opened__art,
+  .spin-layer .opened__art {
+    width: min(72cqw, calc(64cqh * var(--aspect)));
+  }
+}
+
 .opened__art {
   position: relative;
 }
