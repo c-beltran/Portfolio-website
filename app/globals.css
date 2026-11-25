@@ -942,12 +942,14 @@ html:has(.desk-still) body {
   pointer-events: auto;
 }
 
-/* On a wide window an object stays a comfortable size beside the panel, however wide the window;
-   a lean-in is a framed view and keeps the slot. Portrait keeps its own rule. */
+/* On a large window an object stays a comfortable size beside the panel, however wide the window
+   (72% of the slot's width, 64% of its height); on a small one it keeps the slot's 88% until that
+   is 640 px wide or 520 px tall, so a face's words still fit. A lean-in is a framed view and keeps
+   the slot. Portrait keeps its own rule. */
 @media not (max-aspect-ratio: 6/5) {
   .opened[data-kind='mover'] .opened__art,
   .spin-layer .opened__art {
-    width: min(72cqw, calc(64cqh * var(--aspect)));
+    width: min(max(72cqw, min(88cqw, 640px)), calc(max(64cqh, min(88cqh, 520px)) * var(--aspect)));
   }
 }
 
