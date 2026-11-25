@@ -68,7 +68,15 @@ export function useSkyAndLight(o: {
       setU(
         m,
         'lightKeep',
-        SCREENS.map((b) => new THREE.Vector4(b.x0, b.y0, b.x1, b.y1)),
+        SCREENS.map((q) => {
+          const [xs, ys] = [q.map((p) => p[0]), q.map((p) => p[1])];
+          return new THREE.Vector4(
+            Math.min(...xs),
+            Math.min(...ys),
+            Math.max(...xs),
+            Math.max(...ys),
+          );
+        }),
       );
     }
     setU(skyMaterial, 'weatherRect', new THREE.Vector4(...SKY_RECT_GLTF));
