@@ -117,7 +117,8 @@ def parent(children, name, coll):
 
 def build_room(coll):
     # Floor and the back wall (left part, plain); the window fills the right part.
-    plane("room_floor", (4.6, 3.6), (0, -0.85, 0), coll)  # inside the room only (nothing visible outside)
+    # inside the room, running a little under the wall below the window so no light slips beneath it
+    plane("room_floor", (4.6, 3.7), (0, -0.8, 0), coll)
     plane("room_wall_back", (2.2, 2.8), (-1.2, 0.95, 1.4), coll, rot=(90, 0, 0))
     plane("room_wall_left", (4, 2.8), (-2.3, -1.0, 1.4), coll, rot=(90, 0, 90))
     # Window: frame and mullions in front of a generic sky plane (privacy: never a real view).
@@ -133,8 +134,10 @@ def build_room(coll):
     plane("room_ceiling", (8, 8), (0, 0, 2.8), coll, rot=(180, 0, 0))
     plane("room_wall_right", (4, 2.8), (2.3, -1.0, 1.4), coll, rot=(90, 0, -90))
     plane("room_wall_front", (5, 2.8), (0, -2.6, 1.4), coll, rot=(90, 0, 180))
-    plane("room_wall_under_window", (x1 - x0 + 0.1, z0), ((x0 + x1) / 2, y + 0.02, z0 / 2), coll, rot=(90, 0, 0))
-    plane("room_wall_over_window", (x1 - x0 + 0.1, 2.8 - z1), ((x0 + x1) / 2, y + 0.02, (z1 + 2.8) / 2), coll, rot=(90, 0, 0))
+    # The walls below and above the window run on to the right wall: a slot there lets light in.
+    wx0, wx1 = x0 - 0.05, 2.3
+    plane("room_wall_under_window", (wx1 - wx0, z0), ((wx0 + wx1) / 2, y + 0.02, z0 / 2), coll, rot=(90, 0, 0))
+    plane("room_wall_over_window", (wx1 - wx0, 2.8 - z1), ((wx0 + wx1) / 2, y + 0.02, (z1 + 2.8) / 2), coll, rot=(90, 0, 0))
 
 
 # ---------------------------------------------------------------- desk and simple objects (built in code)
