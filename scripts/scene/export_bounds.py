@@ -9,7 +9,7 @@ which re-derives it in the unit test).
 
 The seat's boxes are normalised to its master (framing.py), and its monitor is split at the screen
 image's midline into obj_monitor (left, How I build) and obj_cv (right, the CV page), with the right
-half's corners in quads.screen_right; the patch of sky the window shows is quads.sky (its corners)
+half's corners in quads.screen_right and each lit screen's outline in quads.screens; the patch of sky the window shows is quads.sky (its corners)
 and skyUv (its place on the live desk's sky plane, sky_geo.py). --check-safe fails unless every box is inside the safe frame.
 
 A report, not a gate: objects are never moved to make hotspots fit. The box is each object's
@@ -29,7 +29,7 @@ from bpy_extras.object_utils import world_to_camera_view
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import framing  # noqa: E402
-from screen_geo import screen_meshes, screen_point, screen_rect  # noqa: E402
+from screen_geo import half_corners, laptop_corners, screen_meshes, screen_point, screen_rect  # noqa: E402
 import sky_geo as SKY  # noqa: E402
 
 OBJECTS = ["obj_monitor", "obj_kit", "obj_phone", "obj_badge", "obj_photo", "obj_notepad", "obj_card", "obj_lightbar",
@@ -120,6 +120,19 @@ def monitor_halves(scene, cam, o, depsgraph):
     return left, right, quad
 
 
+def screen_outlines(scene, cam, depsgraph):
+    """Each lit screen's outline in the frame, TL TR BR BL: the monitor's halves and the laptop's
+    glass. The room's night light keeps their own light inside these, in both tiers."""
+    c = lambda x: round(x, 5)
+    frame = lambda pts: [[c(v) for v in to_frame(scene, cam, p)] for p in pts]
+    monitor = bpy.data.objects["obj_monitor"]
+    return {
+        "monitor": frame(half_corners(monitor, depsgraph, "left")),
+        "cv": frame(half_corners(monitor, depsgraph, "right")),
+        "laptop": frame(laptop_corners(bpy.data.objects["deco_laptop"], depsgraph)),
+    }
+
+
 def sky_patch(scene, cam):
     """The patch of the sky plane the window shows in the seat's frame (sky_geo.py): its corners in the
     frame (top-left, top-right, bottom-right, bottom-left; they may reach past the frame) and its
@@ -201,7 +214,7 @@ def main():
         # The seat's monitor is two hotspots: How I build (left) and the CV page (right).
         boxes["obj_monitor"], boxes["obj_cv"], right = monitor_halves(scene, cam, bpy.data.objects["obj_monitor"], depsgraph)
         sky, sky_uv = sky_patch(scene, cam)
-        quads = {"screen_right": right, "sky": sky}
+        quads = {"screen_right": right, "sky": sky, "screens": screen_outlines(scene, cam, depsgraph)}
     width = min_free_width(boxes, aspect)
     data = {"camera": cam.name, "aspect": aspect, "objects": boxes, "minCollisionFreeWidth": width}
     if quads:

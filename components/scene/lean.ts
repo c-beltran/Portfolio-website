@@ -83,3 +83,8 @@ export function foldOrder<T extends { id: LeanId }>(
 export function holeOf<T extends { id: LeanId; k: number }>(ordered: T[]): T | null {
   return ordered.at(-1) ?? null;
 }
+
+/** How day-lit the hole is: its own lean-in's eased travel, so it fades in with that lean-in alone. */
+export function viewOf(ordered: { id: LeanId; k: number }[]): number {
+  return holeOf(ordered)?.k ?? 0;
+}

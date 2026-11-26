@@ -5,22 +5,21 @@ import {
   lightFor,
   MOON_RGB,
   POOL,
+  quadPath,
   SCREENS,
   TINT_FAR_SHARE,
   WINDOW_SIDE,
-  type Box,
 } from '@/content/weather/light';
 import { useLight } from '@/lib/useLight';
 import type { Sky } from '@/lib/weather/types';
 
-/** A mask over the master (read by luminance): the room, with the screens cut out under soft edges. */
+/** A mask over the master (read by luminance): the room, with each screen's outline cut out under a soft edge. */
 const MASK = (() => {
-  const rect = (b: Box) => `M${b.x0} ${b.y0}H${b.x1}V${b.y1}H${b.x0}Z`;
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1" preserveAspectRatio="none">` +
     `<filter id="f" x="-0.1" y="-0.1" width="1.2" height="1.2"><feGaussianBlur stdDeviation="0.003"/></filter>` +
     `<rect width="1" height="1" fill="#fff"/>` +
-    `<path filter="url(#f)" fill="#000" d="${SCREENS.map(rect).join('')}"/></svg>`;
+    `<path filter="url(#f)" fill="#000" d="${SCREENS.map(quadPath).join('')}"/></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 })();
 

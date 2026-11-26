@@ -68,7 +68,7 @@ export function useSkyAndLight(o: {
       setU(
         m,
         'lightKeep',
-        SCREENS.map((b) => new THREE.Vector4(b.x0, b.y0, b.x1, b.y1)),
+        SCREENS.flatMap((q) => q.map(([x, y]) => new THREE.Vector2(x, y))),
       );
     }
     setU(skyMaterial, 'weatherRect', new THREE.Vector4(...SKY_RECT_GLTF));

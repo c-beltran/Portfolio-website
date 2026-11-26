@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from './fixtures';
-import { clickFelt, drawerButton, gotoDesk, hotspot, panelTitle, path } from './desk';
+import { atNight, clickFelt, drawerButton, gotoDesk, hotspot, panelTitle, path } from './desk';
 
 /**
  * Coming forward in Tier 1: every object comes out beside the panel, or the view leans in to its
@@ -469,4 +469,51 @@ test.describe('coming forward, portrait', () => {
       expect(a.y + a.height, o.id).toBeLessThanOrEqual(p.y + 0.5);
     }
   });
+});
+
+test.describe('what comes forward is lit for viewing', () => {
+  test.skip(({ isMobile }) => isMobile, 'once is enough');
+
+  for (const slug of ['cars', 'travel'])
+    test(`at night with the lamp on, /${slug} is drawn from its day art`, async ({ page }) => {
+      await atNight(page);
+      await gotoDesk(page, `/${slug}`);
+      expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('lamp');
+      await drawn(page);
+      await expect(canvas(page)).toHaveAttribute('data-src', /-day-/);
+    });
+});
+
+test.describe('the forward size on wide windows', () => {
+  test.skip(({ isMobile }) => isMobile, 'the portrait layout keeps its own size');
+
+  for (const [w, h] of [
+    [1920, 1080],
+    [2560, 1080],
+  ] as const) {
+    for (const slug of ['cars', 'potaflow'])
+      test(`at ${w}×${h}, /${slug} comes forward at a comfortable size`, async ({ page }) => {
+        await page.setViewportSize({ width: w, height: h });
+        await gotoDesk(page, `/${slug}`);
+        await drawn(page);
+        const slot = await box(page.locator('.opened .opened__slot'));
+        const a = await box(art(page));
+        expect(a.width).toBeLessThanOrEqual(slot.width * 0.72 + 1);
+        expect(a.height).toBeLessThanOrEqual(slot.height * 0.64 + 1);
+        expect(a.x - slot.x).toBeGreaterThanOrEqual(16);
+        expect(a.y - slot.y).toBeGreaterThanOrEqual(16);
+        expect(slot.x + slot.width - (a.x + a.width)).toBeGreaterThanOrEqual(16);
+        expect(slot.y + slot.height - (a.y + a.height)).toBeGreaterThanOrEqual(16);
+      });
+
+    test(`at ${w}×${h}, a lean-in keeps its size`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await gotoDesk(page, '/travel');
+      await drawn(page);
+      const slot = await box(page.locator('.opened .opened__slot'));
+      const a = await box(art(page));
+      const aspect = a.width / a.height;
+      expect(a.width).toBeCloseTo(Math.min(slot.width * 0.88, slot.height * 0.88 * aspect), 0);
+    });
+  }
 });

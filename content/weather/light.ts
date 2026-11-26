@@ -1,4 +1,5 @@
 import seat from '@/content/scene/bounds-seat.json';
+import type { Pt } from '@/content/scene/screenAffine';
 import type { Lamp, Render, Time } from '@/lib/light';
 import type { Condition, Sky } from '@/lib/weather/types';
 
@@ -26,24 +27,19 @@ const TINTS: Record<Condition, { rgb: RGB; k: number }> = {
 };
 
 export type Box = { x0: number; y0: number; x1: number; y1: number };
-const O = seat.objects as Record<string, Box>;
-const laptop = (seat as unknown as { decor: Record<string, Box> }).decor.deco_laptop!;
+/** A screen's outline, its corners TL TR BR BL, in master fractions (y down). */
+export type Quad = [Pt, Pt, Pt, Pt];
+const screens = (seat.quads as unknown as { screens: Record<'monitor' | 'cv' | 'laptop', Quad> })
+  .screens;
 
 /**
- * The screens keep their own light, in master fractions: the monitor's two halves (their hotspots
- * are the screen) and the laptop's screen (the lid's upper half, inset from its edges). The
- * phone's screen is dark.
+ * The screens keep their own light, along their outlines as the seat sees them: the monitor's two
+ * halves and the laptop's glass. The phone's screen is dark.
  */
-export const SCREENS: Box[] = [
-  O.obj_monitor!,
-  O.obj_cv!,
-  {
-    x0: laptop.x0 + (laptop.x1 - laptop.x0) * 0.08,
-    x1: laptop.x1 - (laptop.x1 - laptop.x0) * 0.04,
-    y0: laptop.y0,
-    y1: laptop.y0 + (laptop.y1 - laptop.y0) * 0.48,
-  },
-];
+export const SCREENS: Quad[] = [screens.monitor, screens.cv, screens.laptop];
+
+/** A quad as an SVG path (in the master's 0–1 box). */
+export const quadPath = (q: Quad) => `M${q.map(([x, y]) => `${x} ${y}`).join('L')}Z`;
 
 /** Moonlight, multiplied over the day render. */
 export const MOON_RGB: RGB = [74, 90, 148];

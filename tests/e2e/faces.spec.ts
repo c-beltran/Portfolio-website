@@ -137,7 +137,7 @@ test.describe('faces', () => {
       expect(lcp[lcp.length - 1]).not.toMatch(/^CANVAS/);
     });
 
-  test("switching to lamp while the CV is out redraws the art in lamp, and the screen's paper follows", async ({
+  test("switching to lamp while the CV is out keeps its daylight art, and the screen's paper with it", async ({
     page,
   }) => {
     const seen: string[] = [];
@@ -154,8 +154,12 @@ test.describe('faces', () => {
     const before = await paper();
     await drawerLamp(page).focus();
     await page.keyboard.press('Enter');
-    await expect.poll(() => seen.some((u) => /\/opened\/cv-lamp-/.test(u))).toBe(true);
-    await expect.poll(paper).not.toBe(before);
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.dataset.theme))
+      .toBe('lamp');
+    await page.waitForTimeout(800);
+    expect(seen.some((u) => /\/opened\/cv-lamp-/.test(u))).toBe(false);
+    expect(await paper()).toBe(before);
   });
 });
 

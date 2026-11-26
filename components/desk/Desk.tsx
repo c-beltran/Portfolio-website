@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { openedFor, sideOf, type OpenedId } from '@/content/opened';
 import { useDeskState } from '@/lib/useDeskState';
-import { useLight } from '@/lib/useLight';
 import { Panel } from '../panel/Panel';
 import { DeskStill } from './DeskStill';
 import { Drawer } from './Drawer';
@@ -33,7 +32,6 @@ function useShown(open: OpenedId | null): { id: OpenedId | null; leaving: boolea
 /** The desk, shared by "/" and "/[section]": the still desk, its drawer, and the panel. */
 export function Desk() {
   const { selected, via, open, close } = useDeskState();
-  const { render } = useLight();
   const opened = openedFor(selected, via);
   const shown = useShown(opened);
   const main = useRef<HTMLElement>(null);
@@ -62,7 +60,7 @@ export function Desk() {
         <Drawer selected={selected} onOpen={open} />
         <MotionToggle />
       </div>
-      {shown.id && <Opened key={shown.id} id={shown.id} mode={render} leaving={shown.leaving} />}
+      {shown.id && <Opened key={shown.id} id={shown.id} leaving={shown.leaving} />}
       <Panel slug={selected} via={via} onClose={close} />
       {selected === null && <TurnHint />}
     </main>

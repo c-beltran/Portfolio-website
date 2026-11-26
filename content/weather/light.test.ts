@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Condition, Sky } from '@/lib/weather/types';
-import { LIGHT_FADE_MS, lightFor, MOON_RGB, POOL, TINT_FAR_SHARE } from './light';
+import seat from '@/content/scene/bounds-seat.json';
+import {
+  LIGHT_FADE_MS,
+  lightFor,
+  MOON_RGB,
+  POOL,
+  quadPath,
+  SCREENS,
+  TINT_FAR_SHARE,
+} from './light';
 
 const sky = (condition: Condition, dayness: number): Sky => ({
   condition,
@@ -65,5 +74,23 @@ describe('lightFor', () => {
     expect(POOL.at.every((v) => v > 0 && v < 1)).toBe(true);
     expect(TINT_FAR_SHARE).toBe(0.4);
     expect(LIGHT_FADE_MS).toBe(2000);
+  });
+});
+
+describe('the screens', () => {
+  it('are the outlines the seat exports: the monitor halves, then the laptop', () => {
+    const q = (seat as unknown as { quads: { screens: Record<string, number[][]> } }).quads.screens;
+    expect(SCREENS).toEqual([q.monitor, q.cv, q.laptop]);
+  });
+
+  it('draw as closed polygons', () => {
+    expect(
+      quadPath([
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+      ]),
+    ).toBe('M0 0L1 0L1 1L0 1Z');
   });
 });

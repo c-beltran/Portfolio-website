@@ -117,7 +117,8 @@ def parent(children, name, coll):
 
 def build_room(coll):
     # Floor and the back wall (left part, plain); the window fills the right part.
-    plane("room_floor", (4.6, 3.6), (0, -0.85, 0), coll)  # inside the room only (nothing visible outside)
+    # inside the room, running a little under the wall below the window so no light slips beneath it
+    plane("room_floor", (4.6, 3.7), (0, -0.8, 0), coll)
     plane("room_wall_back", (2.2, 2.8), (-1.2, 0.95, 1.4), coll, rot=(90, 0, 0))
     plane("room_wall_left", (4, 2.8), (-2.3, -1.0, 1.4), coll, rot=(90, 0, 90))
     # Window: frame and mullions in front of a generic sky plane (privacy: never a real view).
@@ -133,8 +134,10 @@ def build_room(coll):
     plane("room_ceiling", (8, 8), (0, 0, 2.8), coll, rot=(180, 0, 0))
     plane("room_wall_right", (4, 2.8), (2.3, -1.0, 1.4), coll, rot=(90, 0, -90))
     plane("room_wall_front", (5, 2.8), (0, -2.6, 1.4), coll, rot=(90, 0, 180))
-    plane("room_wall_under_window", (x1 - x0 + 0.1, z0), ((x0 + x1) / 2, y + 0.02, z0 / 2), coll, rot=(90, 0, 0))
-    plane("room_wall_over_window", (x1 - x0 + 0.1, 2.8 - z1), ((x0 + x1) / 2, y + 0.02, (z1 + 2.8) / 2), coll, rot=(90, 0, 0))
+    # The walls below and above the window run on to the right wall: a slot there lets light in.
+    wx0, wx1 = x0 - 0.05, 2.3
+    plane("room_wall_under_window", (wx1 - wx0, z0), ((wx0 + wx1) / 2, y + 0.02, z0 / 2), coll, rot=(90, 0, 0))
+    plane("room_wall_over_window", (wx1 - wx0, 2.8 - z1), ((wx0 + wx1) / 2, y + 0.02, (z1 + 2.8) / 2), coll, rot=(90, 0, 0))
 
 
 # ---------------------------------------------------------------- desk and simple objects (built in code)
@@ -583,7 +586,68 @@ def make_room_movers(coll):
         return Vector((x, y, (lo.z + hi.z) / 2)), Vector((x, y, lo.z))
 
     make_import_mover("obj_car", "car_turn", "car_body", car_at, coll)
-    make_import_mover("obj_mug", "mug_tip", "mug_body", mug_at, coll)
+    if make_import_mover("obj_mug", "mug_tip", "mug_body", mug_at, coll):
+        seal_mug(bpy.data.objects["mug_body"])
+
+
+def seal_mug(body):
+    """The download is made to stand on a table: its foot is a ring with nothing across it, and the
+    handle's ends run through the wall into the cup. The mug can be turned over in the hand, so the
+    foot gets a floor and the handle's ends are pulled back into the wall."""
+    import bmesh
+
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    coffee = [v.co for v in bm.verts if any(f.material_index == 0 for f in v.link_faces)]
+    ax = sum(coffee, Vector()) / len(coffee)
+
+    def r(v):
+        return math.hypot(v.co.x - ax.x, v.co.y - ax.y)
+
+    seen, islands = set(), []
+    for v in bm.verts:
+        if v in seen:
+            continue
+        stack, island = [v], []
+        while stack:
+            x = stack.pop()
+            if x not in seen:
+                seen.add(x)
+                island.append(x)
+                stack += [e.other_vert(x) for e in x.link_edges]
+        islands.append(island)
+    cup = max(islands, key=lambda i: max(v.co.z for v in i) - min(v.co.z for v in i))
+    def facing(v):  # 1 where the surface faces away from the axis, -1 toward it
+        d = Vector((v.co.x - ax.x, v.co.y - ax.y, 0))
+        return v.normal.dot(d.normalized()) if d.length else 0.0
+
+    top = [v for v in cup if v.co.z > ax.z]  # the wall above the coffee
+    inside = max(r(v) for v in top if facing(v) < -0.5)
+    outside = min(r(v) for v in top if facing(v) > 0.5)
+    wall = (inside + outside) / 2
+    for island in islands:
+        if island is cup or any(f.material_index == 0 for v in island for f in v.link_faces):
+            continue
+        for v in island:
+            if r(v) < wall:
+                k = wall / max(r(v), 1e-9)
+                v.co.x, v.co.y = ax.x + (v.co.x - ax.x) * k, ax.y + (v.co.y - ax.y) * k
+
+    foot = min(v.co.z for v in cup)
+    rim = [e for e in bm.edges if e.is_boundary and all(v.co.z < foot + 0.003 for v in e.verts)]
+    if rim:
+        centre = bm.verts.new((ax.x, ax.y, foot))
+        for e in rim:
+            a, b = e.verts
+            mat = e.link_faces[0].material_index
+            f = bm.faces.new((centre, a, b))
+            f.material_index = mat
+            f.normal_update()
+            if f.normal.z > 0:
+                f.normal_flip()
+    bm.to_mesh(body.data)
+    bm.free()
+    body.data.update()
 
 
 def key_clips():

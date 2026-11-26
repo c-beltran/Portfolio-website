@@ -5,16 +5,18 @@
 //
 // Captures ?tier=2&capture=master (the whole master, no residual) from the built export, which it
 // serves itself on a spare port and stops again, against the Cycles masters downscaled to the same
-// size. Writes public/scene/bake/residual-seat-<mode>.webp: each channel (still − live)/2 + 127.5.
+// size. Writes public/scene/bake/residual-seat-<mode>.webp: each channel (still − live)/2 + 127.5,
+// and content/scene/residual-inputs.json: what it was captured against (residualInputs.mjs).
 //
 //   pnpm build && node scripts/local-serve/prepare.mjs
 //   node scripts/scene/measure/residual.mjs [renders dir]
 import { spawn } from 'node:child_process';
-import { statSync } from 'node:fs';
+import { statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
 import sharp from 'sharp';
+import { RESIDUAL_STAMP, residualInputsHash } from './residualInputs.mjs';
 
 const RENDERS = process.argv[2] ?? join(homedir(), 'Portfolio-assets/renders');
 const OUT = 'public/scene/bake';
@@ -82,6 +84,8 @@ try {
         `${file}: ${(statSync(file).size / 1024).toFixed(0)} kB; live vs still before: meanAbs ${(sum / res.length).toFixed(2)}`,
       );
     }
+    // What it was captured against (residual.test.mjs fails once these change without a recapture).
+    writeFileSync(RESIDUAL_STAMP, `${JSON.stringify({ inputs: residualInputsHash() }, null, 2)}\n`);
   } finally {
     await browser.close();
   }

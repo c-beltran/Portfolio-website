@@ -266,6 +266,26 @@ elif board:
                 problems.append(f"cam_board: {o.name} hides magnet_{place}")
                 break
 
+# The room is closed: light comes in only through the window. The floor runs under the wall below the
+# window, and the walls below and above it reach the right wall (a slot there lights a line on the
+# floor and the corner, seen in the widest windows).
+def extent(name):
+    o = get(name)
+    pts = [o.matrix_world @ Vector(c) for c in o.bound_box]
+    return [min(p[i] for p in pts) for i in range(3)], [max(p[i] for p in pts) for i in range(3)]
+
+
+if get("room_floor") and get("room_wall_under_window") and get("room_wall_right"):
+    (_, _, _), (_, floor_y1, _) = extent("room_floor")
+    (_, under_y, _), _ = extent("room_wall_under_window")
+    (right_x, _, _), _ = extent("room_wall_right")
+    if floor_y1 < under_y:
+        problems.append(f"room_floor stops at y {floor_y1:.3f}, short of the wall under the window at {under_y:.3f}")
+    for name in ("room_wall_under_window", "room_wall_over_window"):
+        _, (x1, _, _) = extent(name)
+        if x1 < right_x - 1e-4:
+            problems.append(f"{name} stops at x {x1:.3f}, short of room_wall_right at {right_x:.3f}")
+
 for p in problems:
     print("CHECK_ROOM", p)
 if problems:

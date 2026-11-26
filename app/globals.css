@@ -942,6 +942,17 @@ html:has(.desk-still) body {
   pointer-events: auto;
 }
 
+/* On a large window an object stays a comfortable size beside the panel, however wide the window
+   (72% of the slot's width, 64% of its height); on a small one it keeps the slot's 88% until that
+   is 640 px wide or 520 px tall, so a face's words still fit. A lean-in is a framed view and keeps
+   the slot. Portrait keeps its own rule. */
+@media not (max-aspect-ratio: 6/5) {
+  .opened[data-kind='mover'] .opened__art,
+  .spin-layer .opened__art {
+    width: min(max(72cqw, min(88cqw, 640px)), calc(max(64cqh, min(88cqh, 520px)) * var(--aspect)));
+  }
+}
+
 .opened__art {
   position: relative;
 }
@@ -1210,8 +1221,8 @@ html:has(.desk-still) body {
 }
 
 .face--cv {
-  background: var(--screen-paper);
-  color: var(--screen-ink);
+  background: var(--open-paper);
+  color: var(--open-ink);
   font-size: max(12px, 4cqh);
 }
 
@@ -1232,11 +1243,6 @@ html:has(.desk-still) body {
   text-align: center;
   font-size: max(11px, 5cqh);
   line-height: 1.15;
-}
-
-:root[data-theme='lamp'] .face--diploma {
-  background: #2a2115;
-  color: #eadcc2;
 }
 
 .face--diploma .face__college {

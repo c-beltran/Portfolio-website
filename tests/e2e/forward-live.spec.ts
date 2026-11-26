@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './fixtures';
-import { drawerButton, gotoDesk, path } from './desk';
+import { atNight, brightness, drawerButton, gotoDesk, path } from './desk';
 
 /**
  * Coming forward in the live preview: the 3D
@@ -390,4 +390,71 @@ test.describe('spinning live', () => {
       .poll(async () => (await spinHook(page)).turn, { timeout: LONG })
       .toBeCloseTo(Math.PI / 3, 1);
   });
+});
+
+test.describe('coming forward live, lit for viewing', () => {
+  test.skip(({ isMobile }) => isMobile, 'desktop preview');
+  test.slow();
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('?tier=2: at night with the lamp on, the car out is as bright as by day', async ({
+    page,
+  }) => {
+    const lit = async () => {
+      await expect(canvas(page)).toHaveAttribute('data-settled', 'car', { timeout: LONG });
+      await page.waitForTimeout(1000);
+      const a = (await page.locator('.opened[data-id="car"] .opened__art').boundingBox())!;
+      const at = (fx: number, fy: number) =>
+        brightness(page, a.x + a.width * fx, a.y + a.height * fy);
+      return (await at(0.54, 0.1)) + (await at(0.54, 0.55));
+    };
+    await gotoDesk(page, '/cars?tier=2&weather=clear&time=day');
+    await waitLive(page);
+    const day = await lit();
+    await atNight(page);
+    await gotoDesk(page, '/cars?tier=2&weather=clear');
+    await waitLive(page);
+    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('lamp');
+    expect(await lit()).toBeGreaterThan(day * 0.9);
+  });
+});
+
+test.describe('coming forward live, the same size as the still', () => {
+  test.skip(({ isMobile }) => isMobile, 'desktop preview');
+  test.slow();
+
+  for (const [w, h] of [
+    [2560, 1080],
+    [1920, 1080],
+    [1280, 800],
+  ] as const)
+    for (const slug of ['cars', 'potaflow'])
+      test(`?tier=2: at ${w}×${h}, /${slug}'s live outline fills its art as the still's does`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: w, height: h });
+        await gotoDesk(page, `/${slug}?tier=2&time=day`);
+        await waitLive(page);
+        await expect(canvas(page)).toHaveAttribute('data-settled', /\w/, { timeout: LONG });
+        await page.waitForTimeout(500);
+        const c = (await canvas(page).boundingBox())!;
+        const a = (await page.locator('.opened:not([data-leaving]) .opened__art').boundingBox())!;
+        const [l, t, r, b] = (await canvas(page).getAttribute('data-outline'))!
+          .split(',')
+          .map(Number) as [number, number, number, number];
+        // the still's art is the object's outline plus 2% of its longer side all round
+        const pad = (0.02 / 1.04) * Math.max(a.width, a.height);
+        const box = {
+          x: a.x - c.x + pad,
+          y: a.y - c.y + pad,
+          w: a.width - 2 * pad,
+          h: a.height - 2 * pad,
+        };
+        const seen = JSON.stringify({ outline: [l, t, r, b], box });
+        expect(r - l, seen).toBeLessThanOrEqual(box.w + 2);
+        expect(b - t, seen).toBeLessThanOrEqual(box.h + 2);
+        expect(Math.min(Math.abs(r - l - box.w), Math.abs(b - t - box.h)), seen).toBeLessThan(2);
+        expect(Math.abs((l + r) / 2 - (box.x + box.w / 2)), seen).toBeLessThan(2);
+        expect(Math.abs((t + b) / 2 - (box.y + box.h / 2)), seen).toBeLessThan(2);
+      });
 });

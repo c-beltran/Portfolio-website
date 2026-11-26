@@ -74,3 +74,23 @@ export async function clickFelt(page: Page) {
 export const onScreen = (id: string, W: number, H: number) =>
   !(ULTRAWIDE_ONLY as readonly string[]).includes(id) ||
   W / H >= ULTRAWIDE_MIN[0] / ULTRAWIDE_MIN[1];
+
+/** The mean brightness of a square of the page around a point, from a screenshot. */
+export async function brightness(page: Page, x: number, y: number, size = 12) {
+  const png = await page.screenshot({
+    clip: { x: Math.round(x - size / 2), y: Math.round(y - size / 2), width: size, height: size },
+  });
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = new OffscreenCanvas(img.width, img.height);
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, img.width, img.height).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4)
+      sum += 0.2126 * d[i]! + 0.7152 * d[i + 1]! + 0.0722 * d[i + 2]!;
+    return sum / (d.length / 4);
+  }, png.toString('base64'));
+}

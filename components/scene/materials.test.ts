@@ -109,9 +109,11 @@ describe('coming forward: the dim and the opened bake', () => {
     expect(m.fragmentShader).toContain('uniform vec4 dimClear;');
     // the hole opens and closes with its lean-in's travel, never all at once
     expect(m.uniforms.dimClearK!.value).toBe(0);
-    expect(m.fragmentShader).toContain('dimHere *= 1.0 - dimClearK * lo.x * lo.y * hi.x * hi.y;');
+    expect(m.fragmentShader).toContain('dimHere *= 1.0 - dimClearK * clearAt(gl_FragCoord.xy);');
     // a zero-area rect skips the hole: the whole frame dims
-    expect(m.fragmentShader).toContain('if (dimClear.z > dimClear.x && dimClear.w > dimClear.y)');
+    expect(m.fragmentShader).toContain(
+      'if (dimClear.z <= dimClear.x || dimClear.w <= dimClear.y) return 0.0;',
+    );
   });
 
   it('decodes a video from sRGB in the shader (three uploads video textures linear)', () => {
@@ -183,15 +185,31 @@ describe("the window's weather and the room's light", () => {
     expect(at('s = 1.0 - (1.0 - s) * (1.0 - pool);')).toBeLessThan(at('float dimHere = dim;'));
   });
 
-  it('keeps the screens out of the light, as the still does (three rects, none by default)', () => {
+  it('keeps the screens out of the light along their outlines (three quads, none by default)', () => {
     const m = bakedMaterial(t(), t(), { light: true });
-    const keep = m.uniforms.lightKeep!.value as THREE.Vector4[];
-    expect(keep).toHaveLength(3);
+    const keep = m.uniforms.lightKeep!.value as THREE.Vector2[];
+    expect(keep).toHaveLength(12);
     expect(keep.every((v) => v.length() === 0)).toBe(true);
-    expect(m.fragmentShader).toContain('uniform vec4 lightKeep[3];');
-    expect(m.fragmentShader).toContain(
-      'base.rgb = mix(sRGBTransferEOTF(vec4(s, 1.0)).rgb, base.rgb, keep);',
+    expect(m.uniforms.keepK!.value).toBe(1);
+    expect(m.fragmentShader).toContain('uniform vec2 lightKeep[12];');
+    const f = m.fragmentShader;
+    expect(f.indexOf('keep *= keepK;')).toBeGreaterThan(0);
+    expect(f.indexOf('keep *= keepK;')).toBeLessThan(
+      f.indexOf('base.rgb = mix(sRGBTransferEOTF(vec4(s, 1.0)).rgb, base.rgb, keep);'),
     );
+  });
+
+  it('shows what is open day-lit: viewK blends to the plain day bake, after the light, before the dim', () => {
+    const m = bakedMaterial(t(), t(), { light: true, dim: true, opened: true });
+    expect(m.uniforms.viewK!.value).toBe(0);
+    expect(m.uniforms.viewHole!.value).toBe(0);
+    const f = m.fragmentShader;
+    expect(f).toContain('vec4 plain = texture2D(day, vUv);');
+    // a lean-in is day-lit only inside the dim's hole, as far as it has travelled
+    expect(f).toContain('if (viewHole > 0.5) viewHere *= clearAt(gl_FragCoord.xy);');
+    const blend = f.indexOf('base.rgb = mix(base.rgb, plain.rgb, viewHere);');
+    expect(blend).toBeGreaterThan(f.indexOf('keep *= keepK;'));
+    expect(blend).toBeLessThan(f.indexOf('float dimHere = dim;'));
   });
 
   it('leaves the shader alone without them', () => {

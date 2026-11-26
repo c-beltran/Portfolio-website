@@ -82,7 +82,10 @@ describe('content/scene/bounds-seat.json', () => {
 
   const data = existsSync(path)
     ? (JSON.parse(readFileSync(path, 'utf8')) as SceneBounds & {
-        quads: { screen_right: [number, number][] };
+        quads: {
+          screen_right: [number, number][];
+          screens?: Record<'monitor' | 'cv' | 'laptop', [number, number][]>;
+        };
         decor: Record<string, Box>;
       })
     : null;
@@ -129,6 +132,42 @@ describe('content/scene/bounds-seat.json', () => {
     expect(bl[0]).toBeLessThan(br[0]);
     expect(tl[1]).toBeLessThan(bl[1]);
     expect(tr[1]).toBeLessThan(br[1]);
+  });
+
+  it('gives every screen its outline (TL, TR, BR, BL), convex, inside what holds it', () => {
+    const s = data!.quads.screens!;
+    expect(Object.keys(s).sort()).toEqual(['cv', 'laptop', 'monitor']);
+    const tol = 1e-4;
+    const inside = (q: [number, number][], b: Box, name: string) => {
+      for (const [x, y] of q) {
+        expect(x, name).toBeGreaterThanOrEqual(b.x0 - tol);
+        expect(x, name).toBeLessThanOrEqual(b.x1 + tol);
+        expect(y, name).toBeGreaterThanOrEqual(b.y0 - tol);
+        expect(y, name).toBeLessThanOrEqual(b.y1 + tol);
+      }
+    };
+    for (const [name, q] of Object.entries(s)) {
+      expect(q, name).toHaveLength(4);
+      // clockwise on screen (y down): every turn the same way
+      for (let i = 0; i < 4; i++) {
+        const [a, b, c] = [q[i]!, q[(i + 1) % 4]!, q[(i + 2) % 4]!];
+        const cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+        expect(cross, name).toBeGreaterThan(0);
+      }
+      expect(q[0]![0], name).toBeLessThan(q[1]![0]);
+      expect(q[0]![1], name).toBeLessThan(q[3]![1]);
+    }
+    // the halves share the midline
+    for (const [a, b] of [
+      [s.monitor[1]!, s.cv[0]!],
+      [s.monitor[2]!, s.cv[3]!],
+    ] as const) {
+      expect(a[0]).toBeCloseTo(b[0], 4);
+      expect(a[1]).toBeCloseTo(b[1], 4);
+    }
+    inside(s.monitor, { ...data!.objects.obj_monitor!, x1: data!.objects.obj_cv!.x1 }, 'monitor');
+    inside(s.cv, { ...data!.objects.obj_cv!, x0: data!.objects.obj_monitor!.x0 }, 'cv');
+    inside(s.laptop, data!.decor.deco_laptop!, 'laptop');
   });
 
   it('shows the ball only in ultrawide windows (wholly hidden at 21:10, wholly seen at 13:5)', () => {

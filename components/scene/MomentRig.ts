@@ -14,17 +14,29 @@ import {
 import poses from '@/content/scene/opened-poses.json';
 import type { Vec3 } from '@/content/scene/cameras';
 import { quadMatrix3d, type Pt } from '@/content/scene/screenAffine';
-import { foldOrder, holeOf } from './lean';
+import { foldOrder, holeOf, viewOf } from './lean';
 import { setOpenedBake } from './materials';
 import { dimsFor, OUT, REST, stepMoment, type Moment } from './moment';
 import { meshKey } from './moverParts';
 import { spinLive } from '@/lib/spin/live';
 import { isSpin } from '@/lib/spin/spin';
-import { blendPose, presentPose, projectedHeight, spunPose, type Pose } from './present';
+import {
+  blendPose,
+  fitOutline,
+  outlineOf,
+  presentPose,
+  projectedHeight,
+  spunPose,
+  type Pose,
+} from './present';
 import { easeOutCubic } from './transition';
 
 const CLIP_ID = 'power-walk-clip';
 const openBake = (id: MoverId, mode: 'day' | 'lamp') => `/opened/bake/${id}-open-${mode}.webp`;
+/** The opened art's margin round the object, a share of its longer side (encode_opened.mjs MARGIN). */
+const ART_MARGIN = 0.02;
+/** Enough of a mover's vertices to find its outline. */
+const OUTLINE_POINTS = 3000;
 const cap = (id: string) => id[0]!.toUpperCase() + id.slice(1);
 
 export type Mats = Record<MoverId | 'phoneScreen', THREE.ShaderMaterial>;
@@ -93,6 +105,9 @@ export class MomentRig {
   /** Each spinnable's centre in its own axes: it spins about that, not about its pivot. */
   private centres = new Map<MoverId, THREE.Vector3>();
   private unspin: () => void;
+  /** Each mover's points at its opened pose, in its pivot's axes; and its last fit, by its inputs. */
+  private outlines = new Map<MoverId, number[][]>();
+  private fits = new Map<MoverId, { key: string; pose: Pose }>();
 
   constructor(private s: Setup) {
     this.mixer = new THREE.AnimationMixer(s.scene);
@@ -233,7 +248,16 @@ export class MomentRig {
           artOf(id).theta * POSES[id].d0,
           view,
         );
-        m.present = seen > 0 ? fitTo((box.height * box.height) / seen) : first;
+        const near = seen > 0 ? fitTo((box.height * box.height) / seen) : first;
+        // Then laid in the box by its own outline: the still's art is that outline plus a margin
+        // of ART_MARGIN of its longer side, all round.
+        const pad = (ART_MARGIN / (1 + 2 * ART_MARGIN)) * Math.max(box.width, box.height);
+        m.present = this.fitted(id, cam, view, near, {
+          left: box.left - c.left + pad,
+          top: box.top - c.top + pad,
+          width: box.width - 2 * pad,
+          height: box.height - 2 * pad,
+        });
         if (id === (this.open ?? this.last)) this.s.canvas.dataset.fit = box.height.toFixed(1);
       }
       const k = easeOutCubic(this.moments[id].travel);
@@ -244,10 +268,82 @@ export class MomentRig {
         pose = this.spun(pose, local, new THREE.Quaternion(...live.spin.q), cam);
       m.pivot.position.fromArray(pose.position);
       m.pivot.quaternion.fromArray(pose.quaternion);
+      // data-outline: where the open object's outline lies on the canvas once it is out (for tests)
+      if (id === this.open && this.moments[id].travel === 1 && this.moments[id].clip === 1) {
+        const o = outlineOf(cam, view, this.outline(id), pose);
+        this.s.canvas.dataset.outline = [o.left, o.top, o.right, o.bottom]
+          .map((v) => v.toFixed(1))
+          .join(',');
+      }
     }
     this.fitLean(c);
     this.placeFace(cam, c);
     this.writeSettled();
+  }
+
+  /** A mover's outline points at the end of its clip (as its opened render shows it), once. */
+  private outline(id: MoverId): number[][] {
+    const had = this.outlines.get(id);
+    if (had) return had;
+    const m = this.movers[id];
+    const time = m.action.time;
+    m.action.time = m.duration;
+    this.mixer.update(0);
+    m.pivot.updateMatrixWorld(true);
+    const at = m.pivot.getWorldPosition(new THREE.Vector3());
+    const inv = m.pivot.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const meshes: THREE.Mesh[] = [];
+    m.pivot.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.visible) meshes.push(o);
+    });
+    const total = meshes.reduce((n, o) => n + o.geometry.getAttribute('position').count, 0);
+    const stride = Math.max(1, Math.ceil(total / OUTLINE_POINTS));
+    const p = new THREE.Vector3();
+    const pts: number[][] = [];
+    for (const o of meshes) {
+      const pos = o.geometry.getAttribute('position');
+      for (let i = 0; i < pos.count; i += stride)
+        pts.push(
+          p
+            .fromBufferAttribute(pos, i)
+            .applyMatrix4(o.matrixWorld)
+            .sub(at)
+            .applyQuaternion(inv)
+            .toArray(),
+        );
+    }
+    m.action.time = time;
+    this.mixer.update(0);
+    this.outlines.set(id, pts);
+    return pts;
+  }
+
+  /** fitOutline, again only when the box, the view or the camera has moved. */
+  private fitted(
+    id: MoverId,
+    cam: THREE.PerspectiveCamera,
+    view: { width: number; height: number },
+    start: Pose,
+    box: { left: number; top: number; width: number; height: number },
+  ): Pose {
+    const key = [
+      box.left,
+      box.top,
+      box.width,
+      box.height,
+      view.width,
+      view.height,
+      ...cam.position.toArray(),
+      ...cam.quaternion.toArray(),
+      ...cam.projectionMatrix.elements,
+    ]
+      .map((v) => v.toFixed(4))
+      .join(',');
+    const had = this.fits.get(id);
+    if (had?.key === key) return had.pose;
+    const pose = fitOutline({ cam, view, points: this.outline(id), start, box });
+    this.fits.set(id, { key, pose });
+    return pose;
   }
 
   /**
@@ -326,6 +422,7 @@ export class MomentRig {
     for (const s of this.s.statics) {
       s.uniforms.dim!.value = 0;
       if (s.uniforms.residualWeight) s.uniforms.residualWeight.value = 1;
+      if (s.uniforms.viewK) s.uniforms.viewK.value = 0;
     }
   }
 
@@ -396,6 +493,10 @@ export class MomentRig {
         // The residual is exact only where the object rests; it fades off it as it lifts.
         if (mat.uniforms.residualWeight) mat.uniforms.residualWeight.value = 1 - k;
         if (mat.uniforms.dim) mat.uniforms.dim.value = dims.movers[id];
+        // The screens' light is kept where they are seen from the seat; a lifted object is not a screen.
+        if (mat.uniforms.keepK) mat.uniforms.keepK.value = k > 0 ? 0 : 1;
+        // What comes forward is shown day-lit, easing in as it lifts.
+        if (mat.uniforms.viewK) mat.uniforms.viewK.value = k;
       }
       // Until its opened bake has arrived the placeholder is black: keep the rest bake showing.
       materials[id].uniforms.openMix!.value = m.loaded ? clip : 0;
@@ -407,9 +508,15 @@ export class MomentRig {
     materials.phoneScreen.uniforms.openMix!.value = this.video ? this.moments.phone.clip : 0;
     // The seat's residual holds only from the seat: it fades as the view leans in.
     const lean = Math.max(0, ...LEAN_IDS.map((id) => eased[id]));
+    const view = viewOf(this.lean());
     for (const s of statics) {
       s.uniforms.dim!.value = dims.statics;
       if (s.uniforms.residualWeight) s.uniforms.residualWeight.value = 1 - lean;
+      // A lean-in is shown day-lit inside its hole, as far as it has travelled.
+      if (s.uniforms.viewK) {
+        s.uniforms.viewK.value = view;
+        s.uniforms.viewHole!.value = 1;
+      }
     }
     this.mixer.update(0);
     const shown = this.open ?? this.last ?? 'kit';

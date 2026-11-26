@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './fixtures';
-import { atNight, gotoDesk, hotspot, lampOff } from './desk';
+import { atNight, brightness, gotoDesk, hotspot, lampOff } from './desk';
 
 const canvas = (page: Page) => page.locator('.desk-still__live canvas');
 
@@ -61,5 +61,31 @@ test.describe("the live desk's window and light", () => {
     await hotspot(page, 'lightbar').click();
     await expect(canvas(page)).toHaveAttribute('data-pool', '1.00', { timeout: 5000 });
     await expect(canvas(page)).toHaveAttribute('data-moon', '0.00');
+  });
+
+  test("?tier=2: at night the car comes forward without a screen's light on it", async ({
+    page,
+  }) => {
+    test.slow();
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    // the roof (in front of the monitor, from the seat) and the door below it, through the art box
+    const ratio = async () => {
+      await expect(canvas(page)).toHaveAttribute('data-settled', 'car', { timeout: 40_000 });
+      await page.waitForTimeout(1000);
+      const a = (await page.locator('.opened[data-id="car"] .opened__art').boundingBox())!;
+      const at = (fx: number, fy: number) =>
+        brightness(page, a.x + a.width * fx, a.y + a.height * fy);
+      const [r, d] = [await at(0.54, 0.1), await at(0.54, 0.55)];
+      return r / d;
+    };
+    await gotoDesk(page, '/cars?tier=2&weather=clear&time=day');
+    await waitLive(page);
+    const day = await ratio();
+    await atNight(page);
+    await lampOff(page);
+    await gotoDesk(page, '/cars?tier=2&weather=clear');
+    await waitLive(page);
+    const night = await ratio();
+    expect(Math.abs(night / day - 1)).toBeLessThan(0.2);
   });
 });

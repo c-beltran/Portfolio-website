@@ -1,4 +1,4 @@
-"""Points on the monitor's screen and the magnet board, in world space (bpy)."""
+"""Points on the monitor's screen, the laptop's glass and the magnet board, in world space (bpy)."""
 
 import bpy
 from mathutils import Vector
@@ -63,6 +63,34 @@ def half_corners(monitor, depsgraph, half):
     z = lambda v: screen_point(tris, 0.5, v).z
     top, bottom = (v0, v1) if z(v0) > z(v1) else (v1, v0)
     return [screen_point(tris, u, v) for u, v in ((a, top), (b, top), (b, bottom), (a, bottom))]
+
+
+def laptop_corners(laptop, depsgraph):
+    """The laptop's glass (screen_art.LAPTOP_SCREEN, inset a hair), TL TR BR BL, in world space.
+    The atlas lays the glass on its side: u runs down the screen from its top, v from its right
+    to its left. The lid's back shares those UVs, so a point is taken on a face turned to the seat."""
+    import screen_art as A
+
+    body = max((o for o in laptop.children_recursive if o.type == "MESH"), key=lambda o: len(o.data.polygons))
+    ev = body.evaluated_get(depsgraph)
+    me = ev.to_mesh()
+    me.calc_loop_triangles()
+    uvl = me.uv_layers.active.data
+    mw = ev.matrix_world
+    tris = [(tuple(uvl[li].uv.copy() for li in t.loops), tuple(mw @ me.vertices[vi].co for vi in t.vertices)) for t in me.loop_triangles]
+    ev.to_mesh_clear()
+
+    def at(u, v):
+        p = Vector((u, v))
+        for (a, b, c), (P, Q, R) in tris:
+            n = (Q - P).cross(R - P)
+            if n.length > 0 and n.normalized().y < -0.5 and intersect_point_tri_2d(p, a, b, c):
+                return barycentric_transform(p.to_3d(), a.to_3d(), b.to_3d(), c.to_3d(), P, Q, R)
+        raise SystemExit(f"deco_laptop: no face turned to the seat shows uv ({u:.4f}, {v:.4f})")
+
+    e = 1e-3
+    u0, u1, v0, v1 = A.LAPTOP_SCREEN
+    return [at(u0 + e, v1 - e), at(u0 + e, v0 + e), at(u1 - e, v0 + e), at(u1 - e, v1 - e)]
 
 
 def board_corners(face, depsgraph):

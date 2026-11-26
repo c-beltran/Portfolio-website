@@ -47,6 +47,14 @@ describe('tokens', () => {
   });
 });
 
+describe('what is open', () => {
+  it('has the day paper at any hour: it is drawn from the day render', () => {
+    expect(themeCss()).toContain(
+      `:root{--open-paper:${TOKENS.day.screenPaper};--open-ink:${TOKENS.day.screenInk}}`,
+    );
+  });
+});
+
 describe('the name on the monitor', () => {
   it('is dark ink on the rendered screen paper, at 4.5:1 or better in both themes', () => {
     expect(TEXT_PAIRS).toContainEqual(['screenInk', 'screenPaper']);

@@ -249,6 +249,34 @@ test.describe("the room's light", () => {
     expect(await brightness(page, x, y)).toBeGreaterThan(off + 4);
   });
 
+  test("at night the screens' light stays on the screens", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    // master points: just off the laptop's glass, by the monitor's right edge, and on the glass
+    const at = async (mx: number, my: number) => {
+      const a = (await page.locator('.desk-still__art').boundingBox())!;
+      return brightness(page, a.x + a.width * mx, a.y + a.height * my, 6);
+    };
+    const read = async () => ({
+      laptopEdge: await at(0.33, 0.487),
+      monitorEdge: await at(0.609, 0.555),
+      glass: await at(0.35, 0.55),
+    });
+    await gotoDesk(page, '/?weather=clear&time=day');
+    await page.waitForTimeout(800);
+    const day = await read();
+    await atNight(page);
+    await lampOff(page);
+    await gotoDesk(page, '/?weather=clear');
+    await expect(room(page)).toHaveAttribute('data-moon', '1.00');
+    await page.waitForTimeout(800);
+    const night = await read();
+    // off the glass the room is moonlit; on it the screen keeps its light
+    expect.soft(night.laptopEdge).toBeLessThan(day.laptopEdge * 0.8);
+    expect.soft(night.monitorEdge).toBeLessThan(day.monitorEdge * 0.8);
+    expect.soft(night.glass).toBeGreaterThan(day.glass * 0.9);
+  });
+
   test('the screens keep their own light whatever the weather', async ({ page }) => {
     const name = page.locator('.monitor-name');
     const at = async () => {
