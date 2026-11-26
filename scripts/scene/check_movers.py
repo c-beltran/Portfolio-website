@@ -97,6 +97,49 @@ get = bpy.data.objects.get
 scene = bpy.context.scene
 
 
+def facing(v, ax):
+    """How far a vertex's normal points away from the axis (1 out, -1 in, 0 up or down)."""
+    d = Vector((v.co.x - ax.x, v.co.y - ax.y, 0))
+    return v.normal.dot(d.normalized()) if d.length else 0.0
+
+
+def mug_flaws(body):
+    """What shows when the mug is turned over or looked into: an open base (edges on one face only
+    at its foot), and the handle's ends inside the cup (nearer its axis than the wall's inside)."""
+    import bmesh
+
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    out = []
+    foot = min(v.co.z for v in bm.verts) + 0.002
+    if any(e.is_boundary and all(v.co.z < foot for v in e.verts) for e in bm.edges):
+        out.append("mug_body: the base is open")
+    coffee = [v.co for v in bm.verts if any(f.material_index == 0 for f in v.link_faces)]
+    ax = sum(coffee, Vector()) / len(coffee)
+    r = {v: math.hypot(v.co.x - ax.x, v.co.y - ax.y) for v in bm.verts}
+    seen, islands = set(), []
+    for v in bm.verts:
+        if v in seen:
+            continue
+        stack, island = [v], []
+        while stack:
+            x = stack.pop()
+            if x not in seen:
+                seen.add(x)
+                island.append(x)
+                stack += [e.other_vert(x) for e in x.link_edges]
+        islands.append(island)
+    cup = max(islands, key=lambda i: max(v.co.z for v in i) - min(v.co.z for v in i))
+    inside = max(r[v] for v in cup if v.co.z > ax.z and facing(v, ax) < -0.5)
+    for island in islands:
+        if island is cup or any(f.material_index == 0 for v in island for f in v.link_faces):
+            continue
+        if min(r[v] for v in island) <= inside:
+            out.append("mug_body: the handle pokes into the cup")
+    bm.free()
+    return out
+
+
 def world_verts(objs):
     deps = bpy.context.evaluated_depsgraph_get()
     pts = []
@@ -237,6 +280,9 @@ if not problems:
     if abs(math.degrees(math.atan2(far[1], far[0]))) > 3:
         problems.append("mug_tip: the handle doesn't end on the right")
     scene.frame_set(0)
+
+    # The mug can be turned over in the hand: its base is closed, and the handle stops in the wall.
+    problems += mug_flaws(get("mug_body"))
 
 if problems:
     print("CHECK_MOVERS FAIL")
