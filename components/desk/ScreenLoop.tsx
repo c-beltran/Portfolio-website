@@ -5,6 +5,7 @@ import loop from '@/content/scene/screen-loop.json';
 import seat from '@/content/scene/bounds-seat.json';
 import { useMotion } from '@/lib/useMotion';
 import { avifOk } from './Opened';
+import { frameWidth } from './loopWidth';
 
 /** How long each terminal frame holds. */
 export const LOOP_STEP_MS = 1500;
@@ -48,7 +49,8 @@ const src = (k: number, mode: Mode, w: number, ext: string) =>
  * The terminal on the resting monitor, a few new lines at a time: three rendered frames drawn on
  * a canvas over the still (an <img> arriving after idle could become the page's largest paint),
  * one step every LOOP_STEP_MS, for ever. It holds while paused (the steam's pause, useMotion),
- * while an object is out and while the tab is hidden, and resumes where it was.
+ * while an object is out and while the tab is hidden, and resumes where it was. A lamp switch
+ * clears it until the new light's frames are in; a bigger window loads sharper ones (data-w).
  */
 export function ScreenLoop({ mode }: { mode: Mode }) {
   const moving = useSyncExternalStore(
@@ -71,8 +73,12 @@ function Loop({ mode }: { mode: Mode }) {
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
+    // The other light's frame never shows: the still's own terminal does, until these decode.
+    canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+    delete canvas.dataset.frame;
     let gone = false;
     let frames: HTMLImageElement[] = [];
+    let width = 0;
     let timer = 0;
     const draw = () => {
       const img = frames[at.current];
@@ -105,9 +111,11 @@ function Loop({ mode }: { mode: Mode }) {
       }
       timer = window.setTimeout(step, LOOP_STEP_MS);
     };
-    void (async () => {
-      const css = canvas.getBoundingClientRect().width / CROP.w;
-      const w = loop.widths.find((x) => x >= css * devicePixelRatio) ?? loop.widths.at(-1)!;
+    const wanted = () =>
+      frameWidth(canvas.getBoundingClientRect().width / CROP.w, devicePixelRatio);
+    // Loads the frames at width w; the ones on screen stay until these decode.
+    const load = async (w: number) => {
+      width = w;
       const ext = (await avifOk()) ? 'avif' : 'webp';
       const imgs = Array.from({ length: loop.frames }, (_, i) => {
         const img = new Image();
@@ -117,14 +125,22 @@ function Loop({ mode }: { mode: Mode }) {
       try {
         await Promise.all(imgs.map((i) => i.decode()));
       } catch {
-        return; // the still's own terminal stays
+        return; // the still's own terminal (or the frames already there) stays
       }
-      if (gone) return;
+      if (gone || w !== width) return;
+      const first = !frames.length;
       frames = imgs;
+      canvas.dataset.w = String(w);
       draw();
-      timer = window.setTimeout(step, LOOP_STEP_MS);
-    })();
-    const ro = new ResizeObserver(draw);
+      if (first) timer = window.setTimeout(step, LOOP_STEP_MS);
+    };
+    void load(wanted());
+    // A bigger window: sharper frames (never smaller ones: those already in are sharp enough).
+    const ro = new ResizeObserver(() => {
+      const w = wanted();
+      if (w > width) void load(w);
+      draw();
+    });
     ro.observe(canvas);
     return () => {
       gone = true;
