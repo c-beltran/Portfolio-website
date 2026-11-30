@@ -423,6 +423,7 @@ export class MomentRig {
       s.uniforms.dim!.value = 0;
       if (s.uniforms.residualWeight) s.uniforms.residualWeight.value = 1;
       if (s.uniforms.viewK) s.uniforms.viewK.value = 0;
+      if (s.uniforms.viewLean) s.uniforms.viewLean.value = 0;
     }
   }
 
@@ -484,6 +485,8 @@ export class MomentRig {
       OPENED_IDS.map((id) => [id, easeOutCubic(this.moments[id].travel)]),
     ) as Record<OpenedId, number>;
     const dims = dimsFor(eased);
+    // A lean-in is shown day-lit inside its hole, as far as it has travelled, whatever rests there.
+    const view = viewOf(this.lean());
     for (const id of MOVER_IDS) {
       const m = this.movers[id];
       const k = eased[id];
@@ -497,6 +500,7 @@ export class MomentRig {
         if (mat.uniforms.keepK) mat.uniforms.keepK.value = k > 0 ? 0 : 1;
         // What comes forward is shown day-lit, easing in as it lifts.
         if (mat.uniforms.viewK) mat.uniforms.viewK.value = k;
+        if (mat.uniforms.viewLean) mat.uniforms.viewLean.value = view;
       }
       // Until its opened bake has arrived the placeholder is black: keep the rest bake showing.
       materials[id].uniforms.openMix!.value = m.loaded ? clip : 0;
@@ -508,15 +512,10 @@ export class MomentRig {
     materials.phoneScreen.uniforms.openMix!.value = this.video ? this.moments.phone.clip : 0;
     // The seat's residual holds only from the seat: it fades as the view leans in.
     const lean = Math.max(0, ...LEAN_IDS.map((id) => eased[id]));
-    const view = viewOf(this.lean());
     for (const s of statics) {
       s.uniforms.dim!.value = dims.statics;
       if (s.uniforms.residualWeight) s.uniforms.residualWeight.value = 1 - lean;
-      // A lean-in is shown day-lit inside its hole, as far as it has travelled.
-      if (s.uniforms.viewK) {
-        s.uniforms.viewK.value = view;
-        s.uniforms.viewHole!.value = 1;
-      }
+      if (s.uniforms.viewLean) s.uniforms.viewLean.value = view;
     }
     this.mixer.update(0);
     const shown = this.open ?? this.last ?? 'kit';

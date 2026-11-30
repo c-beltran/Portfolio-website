@@ -124,9 +124,14 @@ function Scene({
       GROUPS.map((g, i) => {
         const k = glossy.findIndex(([name]) => name === g);
         const opts = k < 0 ? {} : { ...glossy[k]![1], probe, gloss: textures[n + 2 + k]! };
-        // The sky carries the window's weather; the screens keep their own light; the rest is lit.
+        // The sky carries the window's weather; the screens keep their own light (but are shown
+        // day-lit inside a lean-in, as all else is); the rest is lit.
         const own =
-          g === 'sky' ? { weather: true as const } : g === 'screen' ? {} : { light: true as const };
+          g === 'sky'
+            ? { weather: true as const }
+            : g === 'screen'
+              ? { view: true as const }
+              : { light: true as const };
         return [
           g,
           bakedMaterial(textures[2 * i]!, textures[2 * i + 1]!, {

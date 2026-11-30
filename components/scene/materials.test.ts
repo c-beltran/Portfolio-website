@@ -212,13 +212,25 @@ describe("the window's weather and the room's light", () => {
   it('shows what is open day-lit: viewK blends to the plain day bake, after the light, before the dim', () => {
     const m = bakedMaterial(t(), t(), { light: true, dim: true, opened: true });
     expect(m.uniforms.viewK!.value).toBe(0);
-    expect(m.uniforms.viewHole!.value).toBe(0);
+    expect(m.uniforms.viewLean!.value).toBe(0);
     const f = m.fragmentShader;
     expect(f).toContain('vec4 plain = texture2D(day, vUv);');
-    // a lean-in is day-lit only inside the dim's hole, as far as it has travelled
-    expect(f).toContain('if (viewHole > 0.5) viewHere *= clearAt(gl_FragCoord.xy);');
+    // a lean-in is day-lit inside the dim's hole, as far as it has travelled, whatever rests there;
+    // the larger of the two wins, so an object closing as a lean-in opens never jumps
+    expect(f).toContain('viewHere = max(viewHere, viewLean * clearAt(gl_FragCoord.xy));');
     const blend = f.indexOf('base.rgb = mix(base.rgb, plain.rgb, viewHere);');
     expect(blend).toBeGreaterThan(f.indexOf('keep *= keepK;'));
+    expect(blend).toBeLessThan(f.indexOf('float dimHere = dim;'));
+  });
+
+  it("gives the screens a lean-in's daylight without the room's light", () => {
+    const m = bakedMaterial(t(), t(), { dim: true, view: true });
+    expect(m.uniforms.viewK!.value).toBe(0);
+    expect(m.uniforms.viewLean!.value).toBe(0);
+    const f = m.fragmentShader;
+    expect(f).not.toContain('tintK');
+    const blend = f.indexOf('base.rgb = mix(base.rgb, plain.rgb, viewHere);');
+    expect(blend).toBeGreaterThan(-1);
     expect(blend).toBeLessThan(f.indexOf('float dimHere = dim;'));
   });
 
