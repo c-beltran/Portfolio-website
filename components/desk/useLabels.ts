@@ -6,7 +6,8 @@ import { nearby } from './nearby';
 /**
  * Labels appear where you look, on the desk layer:
  * - mouse and pen: the label of the object nearest the pointer (data-near on its hotspot), within
- *   max(90px, 12% of the window's shorter side), checked once per animation frame;
+ *   max(90px, 12% of the window's shorter side), checked once per animation frame and again as the
+ *   desk pans under it; a touch (a touch-screen laptop) takes it away, and CSS hover with it;
  * - touch (hover: none): every label for 2 s on arrival, or as the turn-sideways hint ends, and
  *   again after 8 s without a touch, until the visitor first opens something (data-intro);
  * - keyboard: focusing a section in the Sections list shows its label (CSS, labelFocusCss) and, in
@@ -49,7 +50,15 @@ export function useLabels(layer: RefObject<HTMLDivElement | null>, selected: Sec
       if (!frame) frame = requestAnimationFrame(update);
     };
     const onMove = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') return;
+      if (e.pointerType === 'touch') {
+        // A touch on a touch-screen laptop: the mouse's label goes, and so does CSS hover, until
+        // the mouse moves again.
+        el.dataset.touch = 'true';
+        at = null;
+        schedule();
+        return;
+      }
+      delete el.dataset.touch;
       // Only over the desk itself: not the panel, the Sections card or the hint.
       at = (e.target as Element | null)?.closest?.('.desk-still') ? [e.clientX, e.clientY] : null;
       schedule();
@@ -58,12 +67,21 @@ export function useLabels(layer: RefObject<HTMLDivElement | null>, selected: Sec
       at = null;
       schedule();
     };
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') onMove(e);
+    };
     window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerdown', onDown, { passive: true });
+    // A wheel pan moves the desk under a still cursor: look again.
+    still.addEventListener('scroll', schedule, { passive: true });
     document.documentElement.addEventListener('pointerleave', onLeave);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerdown', onDown);
+      still.removeEventListener('scroll', schedule);
       document.documentElement.removeEventListener('pointerleave', onLeave);
+      delete el.dataset.touch;
       show(null);
     };
   }, [layer]);

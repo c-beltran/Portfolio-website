@@ -109,6 +109,52 @@ test.describe('with a mouse', () => {
       .evaluateAll((els) => els.map((el) => getComputedStyle(el).transitionDuration));
     for (const d of durations) expect(d.split(',').every((s) => parseFloat(s) === 0)).toBe(true);
   });
+
+  test('a wheel pan with a still cursor moves the label with the desk', async ({ page }) => {
+    await page.setViewportSize({ width: 600, height: 900 });
+    await gotoDesk(page, '/');
+    const [x, y] = await centre(page, 'kit');
+    await page.mouse.move(x, y - 40);
+    await expect.poll(() => shown(page), { timeout: 500 }).toEqual(['kit']);
+    await page.mouse.wheel(0, 600);
+    // the desk has moved under the cursor: the label is the one a fresh look there would give
+    await expect.poll(() => shown(page)).not.toEqual(['kit']);
+    const afterPan = await shown(page);
+    await page.mouse.move(x + 1, y - 40);
+    await page.waitForTimeout(100);
+    expect(await shown(page)).toEqual(afterPan);
+  });
+});
+
+test.describe('with a mouse and a touch screen', () => {
+  test.skip(({ isMobile }) => isMobile, 'pointer: fine');
+
+  test("a touch takes the mouse's label away", async ({ page }) => {
+    await gotoDesk(page, '/');
+    const [x, y] = await centre(page, 'kit');
+    await page.mouse.move(x, y - 40);
+    await expect.poll(() => shown(page), { timeout: 500 }).toEqual(['kit']);
+    // a touch somewhere on the desk with nothing to open
+    const empty = await page.evaluate(() => {
+      for (let py = 120; py < innerHeight - 40; py += 20)
+        for (let px = 40; px < innerWidth - 40; px += 20) {
+          const el = document.elementFromPoint(px, py);
+          if (el?.closest('.desk-still') && !el.closest('button, a')) return [px, py] as const;
+        }
+      return null;
+    });
+    expect(empty).not.toBeNull();
+    // Chromium can't emulate a touch-screen laptop (touch turns hover off): send the touch's
+    // pointer events as such a laptop does, with the mouse still over the kit.
+    await page.evaluate(([px, py]) => {
+      const target = document.elementFromPoint(px, py)!;
+      for (const type of ['pointerdown', 'pointerup'])
+        target.dispatchEvent(
+          new PointerEvent(type, { pointerType: 'touch', bubbles: true, clientX: px, clientY: py }),
+        );
+    }, empty!);
+    await expect.poll(() => shown(page)).toEqual([]);
+  });
 });
 
 test.describe('on a touch screen', () => {
