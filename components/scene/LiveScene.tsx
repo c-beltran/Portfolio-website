@@ -12,10 +12,13 @@ import { Movers } from './Movers';
 import type { MomentRig } from './MomentRig';
 import { leanCamera, leanView, stateOf, type CamState, type ScreenBox } from './lean';
 import { MOVER_IDS, type LeanId, type MoverId, type OpenedId } from '@/content/opened';
-import { CAMERAS, type Vec3 } from '@/content/scene/cameras';
+import { CAMERAS } from '@/content/scene/cameras';
 import { master, viewOffset } from '@/content/scene/framing';
 import { panOf } from '@/components/desk/pan';
-import { glanceShift, glanceTarget, useGlance, type Glance } from './glance';
+import { hotspotVars, type DeskItemId } from '@/content/deskLayout';
+import { SCREENS } from '@/content/weather/light';
+import { glanceShift, glanceShiftAt, glanceTarget, useGlance, type Glance } from './glance';
+import { aimSeat } from './seatCamera';
 import { hfov } from './transition';
 
 const GROUPS = ['room', 'desk', 'monitor', 'props', 'screen', 'board', 'diploma', 'sky'] as const;
@@ -38,39 +41,6 @@ type Glossy = { gloss: string; strength: number; strengthLamp: number };
 const GLOSSY: Partial<Record<Group, Glossy>> = {
   desk: { gloss: '/scene/bake/gloss-desk.webp', strength: 2, strengthLamp: 0 },
 };
-
-/**
- * Points a camera through the seat: the full frustum is the seat's master
- * render, `view` the window cut out of it (framing.ts viewOffset, fullW × fullH px, the window at
- * x, y), plus Blender's lens shift, a fraction of the larger side (the master's width): +x right,
- * +y up. The rig and the residual's projection both use it, so they can't drift apart.
- */
-function aimSeat(
-  camera: THREE.PerspectiveCamera,
-  view: { fullW: number; fullH: number; x: number; y: number },
-  width: number,
-  height: number,
-  target: Vec3 = CAMERAS.seat.target,
-) {
-  const seat = CAMERAS.seat;
-  const { w, h } = master();
-  camera.aspect = w / h;
-  camera.fov = (2 * Math.atan(Math.tan(hfov(seat) / 2) / (w / h)) * 180) / Math.PI;
-  const big = Math.max(view.fullW, view.fullH);
-  camera.setViewOffset(
-    view.fullW,
-    view.fullH,
-    view.x + seat.shift[0] * big,
-    view.y - seat.shift[1] * big,
-    width,
-    height,
-  );
-  camera.position.set(...seat.eye);
-  camera.up.set(0, 1, 0);
-  camera.lookAt(...target);
-  camera.updateProjectionMatrix();
-  camera.updateMatrixWorld();
-}
 
 /** The seat at rest, the whole master: what the residual was captured through. */
 function seatViewProj(): THREE.Matrix4 {
@@ -240,12 +210,34 @@ function flat(hex: string): THREE.Texture {
   return t;
 }
 
+/** The overlays that follow a glance, each at its own point. */
+const FOLLOWERS = '.hotspot, .desk-glow[data-item], .screen-loop, .steam, .monitor-name';
+const CV = SCREENS[1]!;
+const CV_CENTRE = [CV.reduce((a, p) => a + p[0], 0) / 4, CV.reduce((a, p) => a + p[1], 0) / 4];
+
+/** An overlay's resting point, as fractions of the master; null keeps the page-wide shift. */
+function restPoint(el: HTMLElement): [number, number] | null {
+  const v = (name: string) => parseFloat(el.style.getPropertyValue(name));
+  const ok = (p: [number, number]) => (Number.isFinite(p[0]) && Number.isFinite(p[1]) ? p : null);
+  if (el.classList.contains('hotspot')) return ok([v('--cx') / 100, v('--cy') / 100]);
+  if (el.classList.contains('desk-glow')) {
+    const h = hotspotVars(el.dataset.item as DeskItemId);
+    return ok([parseFloat(h['--cx']!) / 100, parseFloat(h['--cy']!) / 100]);
+  }
+  if (el.classList.contains('screen-loop'))
+    return ok([v('--px0') + v('--pw') / 2, v('--py0') + v('--ph') / 2]);
+  if (el.classList.contains('steam')) return ok([v('--sx'), v('--sy') - v('--sh') / 2]);
+  if (el.classList.contains('monitor-name')) return [CV_CENTRE[0]!, CV_CENTRE[1]!];
+  return null;
+}
+
 /**
  * The live seat: the seat camera framing the window exactly as the Tier 1
  * still does. The full frustum is the seat's master render; setViewOffset cuts the window out of
  * it with framing.ts viewOffset (the portrait pan included) plus Blender's lens shift. The glance
- * turns the camera a few degrees, and the DOM overlays (hotspots, the name) move by the matching
- * screen distance through --gx/--gy on .desk-still.
+ * turns the camera a few degrees, and the DOM overlays (hotspots, their glow, the name, the screen
+ * loop, the steam) each move by their own point's screen distance through --gx/--gy (the page-wide
+ * value on .desk-still is the shift at the centre, for anything else).
  */
 function Rig({
   capture,
@@ -259,6 +251,7 @@ function Rig({
   const get = useThree((s) => s.get);
   const size = useThree((s) => s.size);
   const glance = useRef<Glance>({ yaw: 0, pitch: 0 });
+  const restCam = useMemo(() => new THREE.PerspectiveCamera(), []);
   const still = useMemo(() => document.querySelector<HTMLElement>('.desk-still'), []);
   // The seat camera as last aimed, and each lean-in's last art box (a closing one's slot goes).
   const seatCam = useRef<CamState | null>(null);
@@ -289,7 +282,24 @@ function Rig({
     const [dx, dy] = glanceShift(g.yaw, g.pitch, o.fullW / 2 / Math.tan(hfov(seat) / 2));
     still?.style.setProperty('--gx', `${dx.toFixed(2)}px`);
     still?.style.setProperty('--gy', `${dy.toFixed(2)}px`);
-  }, [get, still, capture]);
+    // Each overlay at its own point: on the wide lens one shift is right only at the centre.
+    if (!still) return;
+    aimSeat(restCam, o, W, H);
+    for (const el of still.querySelectorAll<HTMLElement>(FOLLOWERS)) {
+      const p = restPoint(el);
+      if (!p) continue;
+      const [ex, ey] = glanceShiftAt(
+        restCam,
+        camera,
+        p[0] * o.fullW - o.x,
+        p[1] * o.fullH - o.y,
+        W,
+        H,
+      );
+      el.style.setProperty('--gx', `${ex.toFixed(2)}px`);
+      el.style.setProperty('--gy', `${ey.toFixed(2)}px`);
+    }
+  }, [get, still, capture, restCam]);
 
   // Before Movers fits its objects (priority −1, so R3F still renders): lean the camera in from
   // the seat for each lean-in on its way (MomentRig.lean), or put it back at the seat.
@@ -326,8 +336,10 @@ function Rig({
     still.addEventListener('scroll', frame, { passive: true });
     return () => {
       still.removeEventListener('scroll', frame);
-      still.style.removeProperty('--gx');
-      still.style.removeProperty('--gy');
+      for (const el of [still, ...still.querySelectorAll<HTMLElement>(FOLLOWERS)]) {
+        el.style.removeProperty('--gx');
+        el.style.removeProperty('--gy');
+      }
     };
   }, [still, frame]);
 

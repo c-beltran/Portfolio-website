@@ -93,22 +93,27 @@ test.describe('?tier=2: your head follows the cursor', () => {
     await waitLive(page);
     await page.mouse.move(960, 540);
     await expect.poll(() => gx(page)).toBeCloseTo(0, 0);
-    const before = (await hotspot(page, 'kit').boundingBox())!.x;
-    const g0 = await gx(page);
+    const { x: before, g: g0 } = await page.evaluate(() => {
+      const kit = document.querySelector<HTMLElement>('.hotspot[data-item="kit"]')!;
+      return {
+        x: kit.getBoundingClientRect().x,
+        g: parseFloat(getComputedStyle(kit).getPropertyValue('--gx') || '0'),
+      };
+    });
     await page.mouse.move(1915, 540);
     // Headless WebGL (software rendering, trace capture) runs a frame or two a second here, so the
     // damping that settles in about a second on a GPU takes longer: allow for it.
     await expect.poll(() => gx(page), { timeout: 15_000 }).toBeLessThan(-5);
     // The glance and the kit's place read together, from one frame, once it has settled.
+    // The kit's own shift: each overlay follows its own point through the turn.
     const read = () =>
-      page.evaluate(() => ({
-        g: parseFloat(
-          getComputedStyle(document.querySelector('.desk-still__layer')!).getPropertyValue(
-            '--gx',
-          ) || '0',
-        ),
-        x: document.querySelector('.hotspot[data-item="kit"]')!.getBoundingClientRect().x,
-      }));
+      page.evaluate(() => {
+        const kit = document.querySelector<HTMLElement>('.hotspot[data-item="kit"]')!;
+        return {
+          g: parseFloat(getComputedStyle(kit).getPropertyValue('--gx') || '0'),
+          x: kit.getBoundingClientRect().x,
+        };
+      });
     let last = await read();
     await expect
       .poll(

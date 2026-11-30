@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import * as THREE from 'three';
 
 /**
  * Your head follows the cursor: the live seat turns a few degrees towards
@@ -47,6 +48,26 @@ export function glanceTarget(eye: Vec3, target: Vec3, yaw: number, pitch: number
 /** The screen shift of the DOM overlays for a glance: the scene moves against the turn. */
 export function glanceShift(yaw: number, pitch: number, focalPx: number): [number, number] {
   return [-focalPx * Math.tan(yaw) || 0, focalPx * Math.tan(pitch) || 0];
+}
+
+/**
+ * The screen shift of one overlay through a glance: its point (canvas px, y down) seen through the
+ * camera at rest, then through the turned one. The eye never moves, so the shift is the same for
+ * every depth, and exact anywhere on the very wide lens (one page-wide shift is right only at its
+ * centre).
+ */
+export function glanceShiftAt(
+  rest: THREE.Camera,
+  turned: THREE.Camera,
+  x: number,
+  y: number,
+  W: number,
+  H: number,
+): [number, number] {
+  const v = new THREE.Vector3((x / W) * 2 - 1, 1 - (y / H) * 2, 0.5)
+    .unproject(rest)
+    .project(turned);
+  return [((v.x + 1) / 2) * W - x || 0, ((1 - v.y) / 2) * H - y || 0];
 }
 
 /** One step of the damping towards the goal (exponential, never overshoots). */

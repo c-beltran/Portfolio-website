@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CAMERAS } from '@/content/scene/cameras';
-import { damp, glanceShift, glanceTarget, LIMITS, TAU, type Vec3 } from './glance';
+import { viewOffset } from '@/content/scene/framing';
+import { damp, glanceShift, glanceShiftAt, glanceTarget, LIMITS, TAU, type Vec3 } from './glance';
+import { aimSeat } from './seatCamera';
+import { hfov } from './transition';
 
 const { eye, target } = CAMERAS.seat;
 const dist = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -54,5 +57,36 @@ describe('damp', () => {
     expect(damp(0, 1, TAU)).toBeCloseTo(1 - Math.exp(-1), 9);
     expect(damp(0, 1, 10)).toBeLessThanOrEqual(1);
     expect(TAU).toBe(0.25);
+  });
+});
+
+describe('glanceShiftAt', () => {
+  // The live seat at 1920×1080, the notepad's centre (master fractions, bounds-seat.json).
+  const [W, H] = [1920, 1080];
+  const o = viewOffset(W / H, W, H, 0);
+  const at = { x: 0.3383 * o.fullW - o.x, y: 0.8261 * o.fullH - o.y };
+  const rest = new THREE.PerspectiveCamera();
+  aimSeat(rest, o, W, H);
+  const turned = new THREE.PerspectiveCamera();
+  aimSeat(turned, o, W, H, glanceTarget(eye, target, LIMITS.yaw, LIMITS.pitch));
+
+  it("is the reprojection of the overlay's own point, at any depth (the eye never moves)", () => {
+    const [dx, dy] = glanceShiftAt(rest, turned, at.x, at.y, W, H);
+    for (const z of [0.2, 0.95]) {
+      const p = new THREE.Vector3((at.x / W) * 2 - 1, 1 - (at.y / H) * 2, z).unproject(rest);
+      const v = p.project(turned);
+      expect(dx).toBeCloseTo(((v.x + 1) / 2) * W - at.x, 0);
+      expect(dy).toBeCloseTo(((1 - v.y) / 2) * H - at.y, 0);
+    }
+  });
+
+  it('differs from the one page-wide shift away from the centre of the wide lens', () => {
+    const [dx, dy] = glanceShiftAt(rest, turned, at.x, at.y, W, H);
+    const [ux, uy] = glanceShift(
+      LIMITS.yaw,
+      LIMITS.pitch,
+      o.fullW / 2 / Math.tan(hfov(CAMERAS.seat) / 2),
+    );
+    expect(Math.hypot(dx - ux, dy - uy)).toBeGreaterThan(15);
   });
 });
