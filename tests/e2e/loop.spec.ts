@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './fixtures';
-import { drawerButton, gotoDesk, hotspot } from './desk';
+import { atNight, drawerButton, drawerLamp, gotoDesk, hotspot, lampOff } from './desk';
 
 /**
  * The terminal on the resting monitor: three frames, round and round, under the same pause as
@@ -25,6 +25,26 @@ test.describe('the terminal loop', () => {
     expect(new Set(seen.map((s) => s.url.match(/terminal-(\d)-/)![1])).size).toBe(3);
     await expect.poll(() => frame(page), { timeout: 6000 }).toBe('3');
     await expect.poll(() => frame(page), { timeout: 6000 }).toBe('1');
+  });
+
+  test("a lamp switch never shows the old light's terminal", async ({ page }) => {
+    await atNight(page);
+    await lampOff(page);
+    await gotoDesk(page, '/');
+    await expect.poll(() => frame(page), { timeout: 10_000 }).not.toBeNull();
+    // the lamp's frames are slow to come: until they are in, the still's own terminal shows
+    await page.route('**/screens/terminal-*-lamp-*', () => {});
+    await drawerLamp(page).focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => frame(page)).toBeNull();
+  });
+
+  test('a big resize loads sharper frames', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 500 });
+    await gotoDesk(page, '/');
+    await expect.poll(() => loop(page).getAttribute('data-w'), { timeout: 10_000 }).toBe('349');
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await expect.poll(() => loop(page).getAttribute('data-w'), { timeout: 10_000 }).toBe('620');
   });
 
   test('the motion button pauses and plays it', async ({ page }) => {

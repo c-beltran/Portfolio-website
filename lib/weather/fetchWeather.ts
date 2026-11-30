@@ -15,7 +15,7 @@ export function weatherUrl(p: Place): string {
   const q = new URLSearchParams({
     latitude: String(p.lat),
     longitude: String(p.lon),
-    current: 'weather_code,cloud_cover,wind_speed_10m,wind_direction_10m',
+    current: 'weather_code,wind_speed_10m,wind_direction_10m',
     wind_speed_unit: 'ms',
   });
   return `${WEATHER_URL}?${q}`;

@@ -10,7 +10,7 @@ import {
 
 const HERE = { lat: 40.71, lon: -74.01 };
 const RAIN = {
-  current: { weather_code: 63, cloud_cover: 100, wind_speed_10m: 5.5, wind_direction_10m: 200 },
+  current: { weather_code: 63, wind_speed_10m: 5.5, wind_direction_10m: 200 },
 };
 
 function memory(): Storage {
@@ -38,9 +38,8 @@ describe('weatherUrl', () => {
     expect(u.origin + u.pathname).toBe('https://api.open-meteo.com/v1/forecast');
     expect(u.searchParams.get('latitude')).toBe('40.71');
     expect(u.searchParams.get('longitude')).toBe('-74.01');
-    expect(u.searchParams.get('current')).toBe(
-      'weather_code,cloud_cover,wind_speed_10m,wind_direction_10m',
-    );
+    // only what the window draws: cloud comes from the weather code
+    expect(u.searchParams.get('current')).toBe('weather_code,wind_speed_10m,wind_direction_10m');
     expect(u.searchParams.get('wind_speed_unit')).toBe('ms');
     expect(u.toString()).not.toContain('is_day');
   });

@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { Component, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { forcedTier } from '@/lib/tier';
+import { forcedTier, hasWebGL2 } from '@/lib/tier';
 import { useLight } from '@/lib/useLight';
 import type { Sky } from '@/lib/weather/types';
 import type { OpenedId } from '@/content/opened';
@@ -29,14 +29,6 @@ class Fallback extends Component<
     return this.state.failed ? null : this.props.children;
   }
 }
-
-const hasWebGL2 = () => {
-  try {
-    return !!document.createElement('canvas').getContext('webgl2');
-  } catch {
-    return false;
-  }
-};
 
 /**
  * The live seat over the still and under the hotspots (`?tier=2`), the size of the window: in a

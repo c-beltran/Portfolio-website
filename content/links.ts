@@ -1,4 +1,5 @@
 import { CAREER_START, yearsSince } from '../lib/dates';
+import { TITLE } from './facts';
 
 /**
  * Contact links. No email address appears anywhere in the HTML; the résumé carries it.
@@ -32,5 +33,5 @@ export function showResumeTodo(
 
 /** Header summary (draft copy, cites F02, F01, F11). It never names the employer. */
 export function headerSummary(now: Date = new Date()): string {
-  return `Senior Software Engineer. ${yearsSince(CAREER_START, now)} years at the same company, through two renames. Lately I share the desk with a crew of AI agents.`;
+  return `${TITLE}. ${yearsSince(CAREER_START, now)} years at the same company, through two renames. Lately I share the desk with a crew of AI agents.`;
 }

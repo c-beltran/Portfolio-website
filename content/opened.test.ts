@@ -5,6 +5,7 @@ import {
   LEAN_FEATHER,
   MOVER_IDS,
   OPENED_IDS,
+  artBoxWidth,
   artOf,
   artSrc,
   faceBox,
@@ -113,5 +114,32 @@ describe('the diploma', () => {
     expect(openedFor('cv', 'diploma')).toBe('diploma');
     expect(openedFor('travel', 'diploma')).toBe('board');
     expect(openedFor('cv', 'nonsense')).toBe('cv');
+  });
+});
+
+describe('artBoxWidth', () => {
+  it("is the CSS art box's width: a mover on a wide window, under the height cap", () => {
+    // 1440×900: the slot is 1440 − 48 − 460 wide, 900 − 32 high
+    const [w, h] = [1440 - 48 - 460, 900 - 32];
+    const capped = (a: number) =>
+      Math.min(
+        Math.max(0.72 * w, Math.min(0.88 * w, 640)),
+        Math.max(0.64 * h, Math.min(0.88 * h, 520)) * a,
+      );
+    expect(artBoxWidth('badge', 1440, 900)).toBeCloseTo(capped(artOf('badge').aspect), 0);
+    expect(artBoxWidth('badge', 1440, 900)).toBeLessThan(330); // a tall object: the height decides
+    expect(artBoxWidth('car', 1440, 900)).toBeCloseTo(capped(artOf('car').aspect), 0);
+  });
+
+  it('a lean-in keeps 88% of its slot', () => {
+    const [w, h] = [1440 - 48 - 460, 900 - 32];
+    const a = artOf('board').aspect;
+    expect(artBoxWidth('board', 1440, 900)).toBeCloseTo(Math.min(0.88 * w, 0.88 * h * a), 0);
+  });
+
+  it('in portrait, the top 42% less its margins', () => {
+    const [w, h] = [390 - 16, 0.42 * 844 - 16];
+    const a = artOf('car').aspect;
+    expect(artBoxWidth('car', 390, 844)).toBeCloseTo(Math.min(0.88 * w, 0.88 * h * a), 0);
   });
 });

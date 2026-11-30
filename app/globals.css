@@ -437,8 +437,10 @@ html:has(.desk-still) body {
   opacity: 1;
 }
 
+/* After a touch (a touch-screen laptop) the browser keeps the tapped hotspot hovered: no hover
+   until the mouse moves again (data-touch, useLabels.ts). */
 @media (hover: hover) {
-  .hotspot:hover .sticker {
+  .desk-still__layer:not([data-touch]) .hotspot:hover .sticker {
     opacity: 1;
   }
 }
@@ -471,7 +473,7 @@ html:has(.desk-still) body {
 }
 
 @media (hover: hover) {
-  .desk-glow:has(+ .hotspot:hover) {
+  .desk-still__layer:not([data-touch]) .desk-glow:has(+ .hotspot:hover) {
     opacity: 1;
   }
 }
@@ -622,6 +624,12 @@ html:has(.desk-still) body {
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-hint-seen]) .turn-hint {
     animation: turn-hint-still 4s step-end both;
+  }
+
+  /* A tap hides it at once. Still there to the pointer, so it takes the tap's click. */
+  :root:not([data-hint-seen]) .turn-hint[data-closing] {
+    animation: none;
+    opacity: 0;
   }
 
   .turn-hint__phone {

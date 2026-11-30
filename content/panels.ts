@@ -1,4 +1,4 @@
-import type { FactId } from './facts';
+import { TITLE, type FactId } from './facts';
 import type { SectionSlug } from './objects';
 import type { Stats } from './stats.types';
 import { WALL_PIECES } from './wall';
@@ -53,7 +53,7 @@ export const PANELS: Record<SectionSlug, PanelBlock[]> = {
     {
       kind: 'prose',
       facts: ['F02', 'F01'],
-      text: 'Senior Software Engineer, Performance Engineering on the Ad Platform. One company, three names: Meredith, then Dotdash Meredith, now People Inc.',
+      text: `${TITLE}, Performance Engineering on the Ad Platform. One company, three names: Meredith, then Dotdash Meredith, now People Inc.`,
       draft: true,
     },
     { kind: 'list', facts: ['F03', 'F04', 'F06', 'F07', 'F08'] },

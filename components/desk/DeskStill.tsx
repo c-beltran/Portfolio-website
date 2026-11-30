@@ -26,7 +26,7 @@ import {
 } from '@/content/scene/framing';
 import framing from '@/content/scene/framing.json';
 import { sizesFor } from '@/content/scene/framingCss';
-import { useLight } from '@/lib/useLight';
+import { useLight, useRetime } from '@/lib/useLight';
 import { useSky } from '@/lib/weather/useSky';
 import { LiveLayer } from '@/components/scene/LiveLayer';
 import { Hotspot } from './Hotspot';
@@ -268,6 +268,7 @@ function useKeptPan(ref: RefObject<HTMLDivElement | null>) {
  */
 export function DeskStill({ selected, via, onOpen, onClose }: Props) {
   const { lamp, render, toggleLamp } = useLight();
+  useRetime();
   const opened = openedFor(selected, via);
   // The glow's masks load once the page is idle, like the lamp render: never on the first load.
   const [glow, setGlow] = useState(false);

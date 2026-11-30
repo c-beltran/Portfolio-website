@@ -45,6 +45,11 @@ export type ProbeOptions = {
    * then the lamp's pool screened on by poolK. In sRGB, as CSS blends.
    */
   light?: true;
+  /**
+   * Lit for viewing: viewK blends the whole material to its plain day bake (an object that comes
+   * forward), viewLean only inside the dim's hole (a lean-in); the larger wins. Implied by `light`.
+   */
+  view?: true;
 };
 
 /** A black 1×1 standing in for a bake that hasn't loaded. */
@@ -204,6 +209,13 @@ export function bakedMaterial(day: THREE.Texture, lamp: THREE.Texture, opts: Pro
       weatherMix: { value: 0 },
       weatherRect: { value: new THREE.Vector4(0, 0, 1, 1) },
     });
+  // The sky's bake takes the moon until the weather covers it, as the still's glass does.
+  const skyMoon = !!opts.weather && !opts.light;
+  if (skyMoon)
+    Object.assign(uniforms, {
+      moonK: { value: 0 },
+      moonRgb: { value: new THREE.Vector3(1, 1, 1) },
+    });
   if (opts.light)
     Object.assign(uniforms, {
       tintRgb: { value: new THREE.Vector3(1, 1, 1) },
@@ -221,10 +233,14 @@ export function bakedMaterial(day: THREE.Texture, lamp: THREE.Texture, opts: Pro
       // y down); an all-zero one keeps nothing. keepK 0 turns the keep off (an object lifted out).
       lightKeep: { value: Array.from({ length: 12 }, () => new THREE.Vector2(0, 0)) },
       keepK: { value: 1 },
-      // What is open is shown day-lit (0 the room's light … 1 the plain day bake); with viewHole
-      // only inside the dim's hole (a lean-in).
+    });
+  // What is open is shown day-lit (0 the room's light … 1 the plain day bake): viewK all over,
+  // viewLean only inside the dim's hole (a lean-in).
+  const viewed = !!(opts.light || opts.view);
+  if (viewed)
+    Object.assign(uniforms, {
       viewK: { value: 0 },
-      viewHole: { value: 0 },
+      viewLean: { value: 0 },
     });
   const world = !!(probe || residual || opts.light);
   const fragment = [
@@ -265,6 +281,7 @@ export function bakedMaterial(day: THREE.Texture, lamp: THREE.Texture, opts: Pro
     ...(opts.weather
       ? ['uniform sampler2D weatherMap;', 'uniform float weatherMix;', 'uniform vec4 weatherRect;']
       : []),
+    ...(skyMoon ? ['uniform float moonK;', 'uniform vec3 moonRgb;'] : []),
     ...(opts.light
       ? [
           'uniform vec3 tintRgb;',
@@ -280,8 +297,6 @@ export function bakedMaterial(day: THREE.Texture, lamp: THREE.Texture, opts: Pro
           'uniform mat4 lightViewProj;',
           'uniform vec2 lightKeep[12];',
           'uniform float keepK;',
-          'uniform float viewK;',
-          'uniform float viewHole;',
           // inside is to the right of a → b (clockwise on screen, y down); a soft edge as the
           // still's mask blur
           'float edgeIn(vec2 m, vec2 a, vec2 b) {',
@@ -295,6 +310,7 @@ export function bakedMaterial(day: THREE.Texture, lamp: THREE.Texture, opts: Pro
           '}',
         ]
       : []),
+    ...(viewed ? ['uniform float viewK;', 'uniform float viewLean;'] : []),
     'varying vec2 vUv;',
     ...(world ? ['varying vec3 vWorld;'] : []),
     'void main() {',
@@ -317,6 +333,11 @@ export function bakedMaterial(day: THREE.Texture, lamp: THREE.Texture, opts: Pro
         ]
       : []),
     ...(residual ? ['  base.rgb = residual(base.rgb, vWorld);'] : []),
+    ...(skyMoon
+      ? [
+          '  base.rgb = sRGBTransferEOTF(vec4(sRGBTransferOETF(base).rgb * mix(vec3(1.0), moonRgb, moonK), 1.0)).rgb;',
+        ]
+      : []),
     ...(opts.weather
       ? [
           '  vec2 wl = (vUv - weatherRect.xy) / (weatherRect.zw - weatherRect.xy);',
@@ -341,7 +362,11 @@ export function bakedMaterial(day: THREE.Texture, lamp: THREE.Texture, opts: Pro
           '      keepQuad(m, lightKeep[8], lightKeep[9], lightKeep[10], lightKeep[11])));',
           '  keep *= keepK;',
           '  base.rgb = mix(sRGBTransferEOTF(vec4(s, 1.0)).rgb, base.rgb, keep);',
-          // lit for viewing: the day bake as rendered, without the room's light or the lamp
+        ]
+      : []),
+    // Lit for viewing: the day bake as rendered, without the room's light or the lamp.
+    ...(viewed
+      ? [
           '  vec4 plain = texture2D(day, vUv);',
           ...(opts.opened
             ? [
@@ -351,7 +376,7 @@ export function bakedMaterial(day: THREE.Texture, lamp: THREE.Texture, opts: Pro
               ]
             : []),
           '  float viewHere = viewK;',
-          ...(opts.dim ? ['  if (viewHole > 0.5) viewHere *= clearAt(gl_FragCoord.xy);'] : []),
+          ...(opts.dim ? ['  viewHere = max(viewHere, viewLean * clearAt(gl_FragCoord.xy));'] : []),
           '  base.rgb = mix(base.rgb, plain.rgb, viewHere);',
         ]
       : []),

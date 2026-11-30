@@ -72,6 +72,7 @@ export function useSkyAndLight(o: {
       );
     }
     setU(skyMaterial, 'weatherRect', new THREE.Vector4(...SKY_RECT_GLTF));
+    setU(skyMaterial, 'moonRgb', rgb(MOON_RGB));
     invalidate();
   }, [lit, skyMaterial, viewProj, invalidate]);
 
@@ -110,6 +111,7 @@ export function useSkyAndLight(o: {
         setU(m, 'moonK', moonK);
         setU(m, 'poolK', poolK);
       }
+      setU(skyMaterial, 'moonK', moonK);
       setData(canvas, 'tint', tintK.toFixed(2));
       setData(canvas, 'moon', moonK.toFixed(2));
       setData(canvas, 'pool', poolK.toFixed(2));
@@ -118,7 +120,7 @@ export function useSkyAndLight(o: {
     };
     step();
     return () => cancelAnimationFrame(id);
-  }, [target, lit, canvas, invalidate]);
+  }, [target, lit, skyMaterial, canvas, invalidate]);
 
   // The window's weather: painted into a canvas texture only as often as the sky moves.
   const known = sky !== null;

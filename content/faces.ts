@@ -1,4 +1,4 @@
-import { EDUCATION, renderFact, tenSecondFacts } from './facts';
+import { EDUCATION, renderFact, tenSecondFacts, TITLE } from './facts';
 import { headerSummary, LINKS, RESUME_TODO, showResume, showResumeTodo } from './links';
 
 /**
@@ -10,7 +10,7 @@ export const FACE_IDS = ['badge', 'card', 'monitor', 'cv', 'diploma'] as const;
 export type FaceId = (typeof FACE_IDS)[number];
 
 export const NAME = 'Carlos Beltran';
-export const TITLE = 'Senior Software Engineer';
+export { TITLE };
 
 export function badgeBack(): { heading: string; lines: string[]; todo: string } {
   return {
