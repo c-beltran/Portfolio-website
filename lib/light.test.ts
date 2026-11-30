@@ -144,6 +144,8 @@ describe('LIGHT_SCRIPT (before the first paint)', () => {
       lamp: 'on',
       theme: 'lamp',
     });
+    expect(run({ at: noon, search: '?time=night' })).toHaveProperty('timeForced', 'true');
+    expect(run({ at: noon })).not.toHaveProperty('timeForced');
     expect(run({ at: { ...noon, h: 23 }, search: '?time=twilight' }).time).toBe('day');
     expect(run({ at: noon, search: '?time=midnight' }).time).toBe('day');
   });
@@ -172,19 +174,21 @@ describe('the light during a visit', () => {
 
   it('turns night when the sun sets, and the lamp that is on shows the lamp render', () => {
     const e = el('day', 'on');
-    retime(e, new Date(2026, 0, 15, 22), '');
+    retime(e, new Date(2026, 0, 15, 22));
     expect({ ...e.dataset }).toEqual({ time: 'night', lamp: 'on', theme: 'lamp' });
   });
 
   it('never switches the lamp itself', () => {
     const e = el('day', 'off');
-    retime(e, new Date(2026, 0, 15, 22), '');
+    retime(e, new Date(2026, 0, 15, 22));
     expect({ ...e.dataset }).toEqual({ time: 'night', lamp: 'off', theme: 'day' });
   });
 
-  it('keeps a time forced from the address', () => {
+  it('keeps a time forced from the address, after the address has moved on', () => {
+    // opening an object pushes /mug: the query is gone, the forced time is not
     const e = el('day', 'on');
-    retime(e, new Date(2026, 0, 15, 22), '?time=day');
-    expect({ ...e.dataset }).toEqual({ time: 'day', lamp: 'on', theme: 'day' });
+    e.dataset.timeForced = 'true';
+    retime(e, new Date(2026, 0, 15, 22));
+    expect({ ...e.dataset }).toEqual({ time: 'day', lamp: 'on', theme: 'day', timeForced: 'true' });
   });
 });

@@ -46,19 +46,16 @@ export function clockTime(now: Date): Time {
 
 const FORCED_TIME = /[?&]time=(day|twilight|night)(?:&|$)/;
 
-export const LIGHT_SCRIPT = `(function(){var d=document.documentElement,q='',t,l,m,k=${clockTime.toString()};try{q=location.search}catch(e){}m=${FORCED_TIME.toString()}.exec(q);if(m){t=m[1]==='night'?'night':'day'}else{try{t=k(new Date())}catch(e){t='day'}}try{l=sessionStorage.getItem('${LAMP_STORAGE_KEY}')}catch(e){}if(l!=='on'&&l!=='off')l=t==='night'?'on':'off';try{localStorage.removeItem('${OLD_THEME_KEY}')}catch(e){}d.dataset.time=t;d.dataset.lamp=l;d.dataset.theme=t==='night'&&l==='on'?'lamp':'day'})();`;
+export const LIGHT_SCRIPT = `(function(){var d=document.documentElement,q='',t,l,m,k=${clockTime.toString()};try{q=location.search}catch(e){}m=${FORCED_TIME.toString()}.exec(q);if(m){t=m[1]==='night'?'night':'day';d.dataset.timeForced='true'}else{try{t=k(new Date())}catch(e){t='day'}}try{l=sessionStorage.getItem('${LAMP_STORAGE_KEY}')}catch(e){}if(l!=='on'&&l!=='off')l=t==='night'?'on':'off';try{localStorage.removeItem('${OLD_THEME_KEY}')}catch(e){}d.dataset.time=t;d.dataset.lamp=l;d.dataset.theme=t==='night'&&l==='on'?'lamp':'day'})();`;
 
 /**
  * During a visit: day or night again by the clock, so a sunset mid-visit brings the night (and,
- * with the lamp on, the lamp render). The lamp is left as it is; a time forced from the address
- * stays.
+ * with the lamp on, the lamp render). The lamp is left as it is. A time forced from the address
+ * stays, even once opening an object has moved the address on: the script before the first paint
+ * marks it (data-time-forced).
  */
-export function retime(
-  el: HTMLElement = document.documentElement,
-  now: Date = new Date(),
-  search: string = location.search,
-): void {
-  if (FORCED_TIME.test(search)) return;
+export function retime(el: HTMLElement = document.documentElement, now: Date = new Date()): void {
+  if (el.dataset.timeForced) return;
   const t = clockTime(now);
   if (el.dataset.time === t) return;
   el.dataset.time = t;
