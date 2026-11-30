@@ -62,6 +62,16 @@ test.describe('on an upright phone', () => {
     expect(await opacity(page)).toBe(1);
     await expect(hint(page)).toBeHidden({ timeout: 4800 });
   });
+
+  test('with reduced motion a finger on it hides it at once', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await gotoDesk(page, '/');
+    await page.waitForTimeout(500);
+    // the finger still down (a tap's click would end it anyway): no fade while it is held
+    await hint(page).dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true });
+    await page.waitForTimeout(50);
+    expect(await opacity(page)).toBe(0);
+  });
 });
 
 test('not on a phone held sideways', async ({ page, isMobile }) => {

@@ -626,6 +626,12 @@ html:has(.desk-still) body {
     animation: turn-hint-still 4s step-end both;
   }
 
+  /* A tap hides it at once. Still there to the pointer, so it takes the tap's click. */
+  :root:not([data-hint-seen]) .turn-hint[data-closing] {
+    animation: none;
+    opacity: 0;
+  }
+
   .turn-hint__phone {
     animation: none;
     transform: rotate(-90deg);
