@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Direction, RepoStats, Stats } from './stats.types';
+import { readFileSync } from 'node:fs';
 import {
+  TITLE,
   facts,
   renderFact,
   statsFootnote,
@@ -200,5 +202,24 @@ describe('education', () => {
     expect(renderFact('E01')).toBe(
       'Bachelor of Science in Computer Science, Queens College, The City University of New York (CUNY), May 2019',
     );
+  });
+});
+
+describe('the job title', () => {
+  it('has one source, and the role fact starts with it', () => {
+    expect(TITLE).toBe('Senior Software Engineer');
+    expect(facts.F02).toMatch(new RegExp(`^${TITLE},`));
+  });
+
+  it('is written nowhere else', () => {
+    for (const f of [
+      'app/opengraph-image.tsx',
+      'app/[section]/opengraph-image.tsx',
+      'content/panels.ts',
+      'content/faces.ts',
+      'content/links.ts',
+      'lib/deskRoutes.ts',
+    ])
+      expect(readFileSync(f, 'utf8'), f).not.toContain(TITLE);
   });
 });

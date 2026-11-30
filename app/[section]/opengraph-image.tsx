@@ -1,5 +1,6 @@
 import { objectBySlug, SECTION_SLUGS } from '@/content/objects';
 import { ogImage, OG_SIZE } from '@/lib/ogImage';
+import { TITLE } from '@/content/facts';
 
 export const dynamicParams = false;
 export const size = OG_SIZE;
@@ -12,5 +13,5 @@ export function generateStaticParams() {
 
 export default async function Image({ params }: { params: Promise<{ section: string }> }) {
   const obj = objectBySlug((await params).section);
-  return ogImage(obj?.label ?? 'Senior Software Engineer');
+  return ogImage(obj?.label ?? TITLE);
 }

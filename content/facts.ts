@@ -41,9 +41,12 @@ export const EDUCATION = {
   date: 'May 2019',
 } as const;
 
+/** The job title, written once: the monitor, the panels, the links and the share images take it from here. */
+export const TITLE = 'Senior Software Engineer';
+
 export const facts: Record<FactId, string | ((s: Stats) => string)> = {
   F01: 'At the same company since July 2019: Meredith, then Dotdash Meredith, now People Inc.',
-  F02: 'Senior Software Engineer, Performance Engineering on the Ad Platform',
+  F02: `${TITLE}, Performance Engineering on the Ad Platform`,
   F03: 'Integrated new retailers into Go-based importer systems and optimized the importer processes',
   F04: 'Migrated the creative builder tool from PostgreSQL to a graph database',
   F06: 'Carried platform migrations through the merger',
