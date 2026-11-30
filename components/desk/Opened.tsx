@@ -175,7 +175,6 @@ export function Opened({ id, leaving }: Props) {
             <Suspense fallback={null}>
               <SpinView
                 id={id}
-                mode={MODE}
                 onReady={() => setSpin3d('ready')}
                 onFail={() => setSpin3d('failed')}
               />

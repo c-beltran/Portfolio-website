@@ -15,11 +15,11 @@ import { spinCamera } from './spinCamera';
 const GIVE_UP_MS = 8000;
 
 const modelSrc = (id: SpinId) => `/scene/spin-${id}.glb`;
-const bakeSrc = (id: SpinId, mode: 'day' | 'lamp') => `/opened/bake/${id}-open-${mode}.webp`;
+/** What is open is shown in daylight at any hour: the day bake only. */
+const bakeSrc = (id: SpinId) => `/opened/bake/${id}-open-day.webp`;
 
 type Props = {
   id: SpinId;
-  mode: 'day' | 'lamp';
   onReady: () => void;
   onFail: () => void;
 };
@@ -28,13 +28,11 @@ type Props = {
  * The still view's spinnable object in 3D, loaded on the first grab: its model with the opened
  * bake painted on (so it looks as the render does, lit as it sits forward), seen through the
  * render's own camera (spinCamera), turned by the visitor's spin about its centre. Draws only when
- * the spin moves, the mode changes or the box resizes. Calls onReady once its first frame is
+ * the spin moves or the box resizes. Calls onReady once its first frame is
  * drawn, or onFail if WebGL or the files don't come.
  */
-export default function SpinView({ id, mode, onReady, onFail }: Props) {
+export default function SpinView({ id, onReady, onFail }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const modeRef = useRef(mode);
-  const setMode = useRef<(m: 'day' | 'lamp') => void>(() => {});
   const ready = useRef(onReady);
   const fail = useRef(onFail);
   useEffect(() => {
@@ -111,54 +109,38 @@ export default function SpinView({ id, mode, onReady, onFail }: Props) {
 
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const textures = new THREE.TextureLoader();
-    // Each bake is used only once it has arrived: a texture still loading draws black.
-    const bakes = new Map<string, Promise<THREE.Texture>>();
+    // The bake is used only once it has arrived: a texture still loading draws black.
     const loaded: THREE.Texture[] = [];
-    const bake = (m: 'day' | 'lamp') => {
-      const key = bakeSrc(id, m);
-      if (!bakes.has(key))
-        bakes.set(
-          key,
-          new Promise((resolve, reject) =>
-            textures.load(
-              key,
-              (t) => {
-                t.flipY = false;
-                t.colorSpace = THREE.SRGBColorSpace;
-                if (gone) t.dispose();
-                else loaded.push(t);
-                resolve(t);
-              },
-              undefined,
-              reject,
-            ),
-          ),
-        );
-      return bakes.get(key)!;
-    };
     const material = new THREE.MeshBasicMaterial();
     let shown = false;
-    let painted: 'day' | 'lamp' | null = null;
-    const paint = (m: 'day' | 'lamp') =>
-      bake(m).then((t) => {
-        // the latest mode wins: a slow bake for a mode since left is dropped
-        if (gone || modeRef.current !== m) return;
+    let painted = false;
+    const paint = () =>
+      new Promise<THREE.Texture>((resolve, reject) =>
+        textures.load(
+          bakeSrc(id),
+          (t) => {
+            t.flipY = false;
+            t.colorSpace = THREE.SRGBColorSpace;
+            if (gone) t.dispose();
+            else loaded.push(t);
+            resolve(t);
+          },
+          undefined,
+          reject,
+        ),
+      ).then((t) => {
+        if (gone) return;
         material.map = t;
         material.needsUpdate = true;
-        painted = m;
-        canvas.dataset.spinMode = m;
-        redraw();
+        painted = true;
+        canvas.dataset.spinMode = 'day';
       });
-    // until the new light's bake arrives, the object keeps the old one
-    setMode.current = (m) => {
-      if (shown) paint(m).catch(() => {});
-    };
 
     const timer = setTimeout(() => !shown && fail.current(), GIVE_UP_MS);
     const model = new Promise<THREE.Object3D>((resolve, reject) =>
       loader.load(modelSrc(id), (gltf) => resolve(gltf.scene), undefined, reject),
     );
-    Promise.all([model, paint(modeRef.current)])
+    Promise.all([model, paint()])
       .then(([gltf]) => {
         if (gone || !painted) return;
         const obj = gltf.getObjectByName(`obj_${id}`) ?? gltf;
@@ -179,8 +161,6 @@ export default function SpinView({ id, mode, onReady, onFail }: Props) {
           shown = true;
           canvas.dataset.spinReady = 'true';
           ready.current();
-          // the light may have changed while it loaded
-          if (modeRef.current !== painted) paint(modeRef.current).catch(() => {});
         });
       })
       .catch(() => !gone && !shown && fail.current());
@@ -200,11 +180,6 @@ export default function SpinView({ id, mode, onReady, onFail }: Props) {
       renderer.forceContextLoss();
     };
   }, [id]);
-
-  useEffect(() => {
-    modeRef.current = mode;
-    setMode.current(mode);
-  }, [mode]);
 
   return <canvas ref={canvasRef} className="spin-view" aria-hidden="true" />;
 }
