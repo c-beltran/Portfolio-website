@@ -9,7 +9,15 @@ import {
   type ComponentType,
   type CSSProperties,
 } from 'react';
-import { artOf, artSrc, isLean, OPENED_IDS, sideOf, type OpenedId } from '@/content/opened';
+import {
+  artBoxWidth,
+  artOf,
+  artSrc,
+  isLean,
+  OPENED_IDS,
+  sideOf,
+  type OpenedId,
+} from '@/content/opened';
 import { OpenedFace } from './OpenedFace';
 import { PhoneClip } from './PhoneClip';
 import { SpinTarget } from './SpinTarget';
@@ -64,12 +72,7 @@ async function urlFor(id: OpenedId, cssWidth: number) {
 const warmed = new Set<string>();
 export function prefetchArt(id: string) {
   if (!(OPENED_IDS as readonly string[]).includes(id)) return;
-  // The slot is the window less the panel (wide) or the full width (portrait): near enough to pick.
-  const portrait = innerWidth / innerHeight <= 1.2;
-  const box = portrait
-    ? innerWidth * 0.88
-    : (innerWidth - 460) * (isLean(id as OpenedId) ? 0.88 : 0.72);
-  void urlFor(id as OpenedId, box).then((url) => {
+  void urlFor(id as OpenedId, artBoxWidth(id as OpenedId, innerWidth, innerHeight)).then((url) => {
     if (warmed.has(url)) return;
     warmed.add(url);
     new Image().src = url;

@@ -116,3 +116,24 @@ export function faceBox(id: OpenedId): {
     transform: `matrix(${f.matrix.join(', ')}, 0, 0)`,
   };
 }
+
+/**
+ * The width (CSS px) of an opened object's art box in a vw × vh window, as globals.css lays it
+ * out (.opened__slot, .opened__art): beside the panel on a wide window, where an object that comes
+ * forward is capped (a share of the slot, a floor in px, and the height); in the top 42% of an
+ * upright one. Safe-area insets left out: it picks a file width.
+ */
+export function artBoxWidth(id: OpenedId, vw: number, vh: number): number {
+  const a = artOf(id).aspect;
+  if (vw / vh <= 6 / 5) {
+    const [w, h] = [vw - 16, 0.42 * vh - 16];
+    return Math.min(0.88 * w, 0.88 * h * a);
+  }
+  const panel = Math.min(460, Math.max(320, 0.34 * vw));
+  const [w, h] = [vw - 48 - panel, vh - 32];
+  if (isLean(id)) return Math.min(0.88 * w, 0.88 * h * a);
+  return Math.min(
+    Math.max(0.72 * w, Math.min(0.88 * w, 640)),
+    Math.max(0.64 * h, Math.min(0.88 * h, 520)) * a,
+  );
+}
