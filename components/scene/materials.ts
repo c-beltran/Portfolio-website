@@ -204,6 +204,13 @@ export function bakedMaterial(day: THREE.Texture, lamp: THREE.Texture, opts: Pro
       weatherMix: { value: 0 },
       weatherRect: { value: new THREE.Vector4(0, 0, 1, 1) },
     });
+  // The sky's bake takes the moon until the weather covers it, as the still's glass does.
+  const skyMoon = !!opts.weather && !opts.light;
+  if (skyMoon)
+    Object.assign(uniforms, {
+      moonK: { value: 0 },
+      moonRgb: { value: new THREE.Vector3(1, 1, 1) },
+    });
   if (opts.light)
     Object.assign(uniforms, {
       tintRgb: { value: new THREE.Vector3(1, 1, 1) },
@@ -265,6 +272,7 @@ export function bakedMaterial(day: THREE.Texture, lamp: THREE.Texture, opts: Pro
     ...(opts.weather
       ? ['uniform sampler2D weatherMap;', 'uniform float weatherMix;', 'uniform vec4 weatherRect;']
       : []),
+    ...(skyMoon ? ['uniform float moonK;', 'uniform vec3 moonRgb;'] : []),
     ...(opts.light
       ? [
           'uniform vec3 tintRgb;',
@@ -317,6 +325,11 @@ export function bakedMaterial(day: THREE.Texture, lamp: THREE.Texture, opts: Pro
         ]
       : []),
     ...(residual ? ['  base.rgb = residual(base.rgb, vWorld);'] : []),
+    ...(skyMoon
+      ? [
+          '  base.rgb = sRGBTransferEOTF(vec4(sRGBTransferOETF(base).rgb * mix(vec3(1.0), moonRgb, moonK), 1.0)).rgb;',
+        ]
+      : []),
     ...(opts.weather
       ? [
           '  vec2 wl = (vUv - weatherRect.xy) / (weatherRect.zw - weatherRect.xy);',

@@ -147,6 +147,16 @@ describe("the window's weather and the room's light", () => {
     );
   });
 
+  it('moonlights the sky bake under the weather, as the still does before the weather arrives', () => {
+    const m = bakedMaterial(t(), t(), { weather: true });
+    expect(m.uniforms.moonK!.value).toBe(0);
+    expect((m.uniforms.moonRgb!.value as THREE.Vector3).toArray()).toEqual([1, 1, 1]);
+    const f = m.fragmentShader;
+    const moon = f.indexOf('mix(vec3(1.0), moonRgb, moonK)');
+    expect(moon).toBeGreaterThan(-1);
+    expect(moon).toBeLessThan(f.indexOf('texture2D(weatherMap, wl)'));
+  });
+
   it('adds the light uniforms, all at no effect', () => {
     const m = bakedMaterial(t(), t(), { light: true });
     for (const u of [
