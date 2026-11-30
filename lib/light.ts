@@ -28,4 +28,39 @@ export const defaultLamp = (time: Time): Lamp => (time === 'night' ? 'on' : 'off
  * (twilight counts as day). The exact sun, from the visitor's time zone, moves the window later
  * but never changes these.
  */
-export const LIGHT_SCRIPT = `(function(){var d=document.documentElement,q='',t,l,m;try{q=location.search}catch(e){}m=/[?&]time=(day|twilight|night)(?:&|$)/.exec(q);if(m){t=m[1]==='night'?'night':'day'}else{try{var n=new Date(),y=n.getFullYear(),j=new Date(y,0,1).getTimezoneOffset(),u=new Date(y,6,1).getTimezoneOffset(),s=Math.max(j,u),z=n.getTimezoneOffset()<s?1:0,r=Math.PI/180,f=(j===u?0:j<u?-40:40)*r,N=[0,31,59,90,120,151,181,212,243,273,304,334][n.getMonth()]+n.getDate(),c=-Math.tan(f)*Math.tan(23.44*r*Math.sin(2*Math.PI*(284+N)/365)),h=Math.acos(Math.max(-1,Math.min(1,c)))*12/Math.PI,x=n.getHours()+n.getMinutes()/60-z;t=x>=12-h&&x<12+h?'day':'night'}catch(e){t='day'}}try{l=sessionStorage.getItem('${LAMP_STORAGE_KEY}')}catch(e){}if(l!=='on'&&l!=='off')l=t==='night'?'on':'off';try{localStorage.removeItem('${OLD_THEME_KEY}')}catch(e){}d.dataset.time=t;d.dataset.lamp=l;d.dataset.theme=t==='night'&&l==='on'?'lamp':'day'})();`;
+export function clockTime(now: Date): Time {
+  // Self-contained: it is also written into LIGHT_SCRIPT as source, so it uses nothing from outside.
+  const y = now.getFullYear();
+  const j = new Date(y, 0, 1).getTimezoneOffset();
+  const u = new Date(y, 6, 1).getTimezoneOffset();
+  const z = now.getTimezoneOffset() < Math.max(j, u) ? 1 : 0;
+  const r = Math.PI / 180;
+  const f = (j === u ? 0 : j < u ? -40 : 40) * r;
+  const n =
+    [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334][now.getMonth()]! + now.getDate();
+  const c = -Math.tan(f) * Math.tan(23.44 * r * Math.sin((2 * Math.PI * (284 + n)) / 365));
+  const h = (Math.acos(Math.max(-1, Math.min(1, c))) * 12) / Math.PI;
+  const x = now.getHours() + now.getMinutes() / 60 - z;
+  return x >= 12 - h && x < 12 + h ? 'day' : 'night';
+}
+
+const FORCED_TIME = /[?&]time=(day|twilight|night)(?:&|$)/;
+
+export const LIGHT_SCRIPT = `(function(){var d=document.documentElement,q='',t,l,m,k=${clockTime.toString()};try{q=location.search}catch(e){}m=${FORCED_TIME.toString()}.exec(q);if(m){t=m[1]==='night'?'night':'day'}else{try{t=k(new Date())}catch(e){t='day'}}try{l=sessionStorage.getItem('${LAMP_STORAGE_KEY}')}catch(e){}if(l!=='on'&&l!=='off')l=t==='night'?'on':'off';try{localStorage.removeItem('${OLD_THEME_KEY}')}catch(e){}d.dataset.time=t;d.dataset.lamp=l;d.dataset.theme=t==='night'&&l==='on'?'lamp':'day'})();`;
+
+/**
+ * During a visit: day or night again by the clock, so a sunset mid-visit brings the night (and,
+ * with the lamp on, the lamp render). The lamp is left as it is; a time forced from the address
+ * stays.
+ */
+export function retime(
+  el: HTMLElement = document.documentElement,
+  now: Date = new Date(),
+  search: string = location.search,
+): void {
+  if (FORCED_TIME.test(search)) return;
+  const t = clockTime(now);
+  if (el.dataset.time === t) return;
+  el.dataset.time = t;
+  el.dataset.theme = renderFor(t, el.dataset.lamp === 'on' ? 'on' : 'off');
+}

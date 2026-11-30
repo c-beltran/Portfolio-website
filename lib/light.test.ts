@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { defaultLamp, LAMP_STORAGE_KEY, LIGHT_SCRIPT, OLD_THEME_KEY, renderFor } from './light';
+import {
+  clockTime,
+  defaultLamp,
+  LAMP_STORAGE_KEY,
+  LIGHT_SCRIPT,
+  OLD_THEME_KEY,
+  renderFor,
+  retime,
+} from './light';
 
 describe('the lamp and the render', () => {
   it('shows the lamp render only at night with the lamp on', () => {
@@ -148,5 +156,35 @@ describe('LIGHT_SCRIPT (before the first paint)', () => {
   it('still sets all three when storage is blocked', () => {
     const r = run({ at: { y: 2026, mo: 0, d: 15, h: 23 }, throws: true });
     expect(r).toMatchObject({ time: 'night', lamp: 'on', theme: 'lamp' });
+  });
+});
+
+describe('the light during a visit', () => {
+  const el = (time: string, lamp: string) =>
+    ({
+      dataset: { time, lamp, theme: time === 'night' && lamp === 'on' ? 'lamp' : 'day' },
+    }) as unknown as HTMLElement;
+
+  it('reads the clock as the script before the first paint does', () => {
+    expect(clockTime(new Date(2026, 0, 15, 12))).toBe('day');
+    expect(clockTime(new Date(2026, 0, 15, 22))).toBe('night');
+  });
+
+  it('turns night when the sun sets, and the lamp that is on shows the lamp render', () => {
+    const e = el('day', 'on');
+    retime(e, new Date(2026, 0, 15, 22), '');
+    expect({ ...e.dataset }).toEqual({ time: 'night', lamp: 'on', theme: 'lamp' });
+  });
+
+  it('never switches the lamp itself', () => {
+    const e = el('day', 'off');
+    retime(e, new Date(2026, 0, 15, 22), '');
+    expect({ ...e.dataset }).toEqual({ time: 'night', lamp: 'off', theme: 'day' });
+  });
+
+  it('keeps a time forced from the address', () => {
+    const e = el('day', 'on');
+    retime(e, new Date(2026, 0, 15, 22), '?time=day');
+    expect({ ...e.dataset }).toEqual({ time: 'day', lamp: 'on', theme: 'day' });
   });
 });

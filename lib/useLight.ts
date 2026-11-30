@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useSyncExternalStore } from 'react';
-import { LAMP_STORAGE_KEY, renderFor, type Lamp, type Render, type Time } from './light';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { LAMP_STORAGE_KEY, renderFor, retime, type Lamp, type Render, type Time } from './light';
 
 function subscribe(onChange: () => void): () => void {
   const observer = new MutationObserver(onChange);
@@ -36,4 +36,22 @@ export function useLight(): { time: Time; lamp: Lamp; render: Render; toggleLamp
     }
   }, []);
   return { time: t, lamp: l, render: r, toggleLamp };
+}
+
+/** How often the desk looks at the clock again for sunrise and sunset. */
+const RETIME_MS = 60_000;
+
+/** Keeps day and night with the clock during a visit: each minute, and on coming back to the tab. */
+export function useRetime(): void {
+  useEffect(() => {
+    const tick = () => {
+      if (!document.hidden) retime();
+    };
+    const timer = setInterval(tick, RETIME_MS);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, []);
 }
