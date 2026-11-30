@@ -156,3 +156,13 @@ export function fitOutline(o: {
   }
   return pose();
 }
+
+/** compute, worked out again only when its key changes (the last value is kept); reset forgets it. */
+export function lastBy<K, V>(compute: (k: K) => V): ((key: string, k: K) => V) & { reset(): void } {
+  let last: { key: string; value: V } | null = null;
+  const memo = (key: string, k: K) => {
+    if (last?.key !== key) last = { key, value: compute(k) };
+    return last.value;
+  };
+  return Object.assign(memo, { reset: () => void (last = null) });
+}

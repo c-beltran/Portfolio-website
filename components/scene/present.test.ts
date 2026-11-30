@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import poses from '@/content/scene/opened-poses.json';
 import {
   blendPose,
   fitOutline,
+  lastBy,
   outlineOf,
   presentPose,
   projectedHeight,
@@ -170,5 +171,26 @@ describe('fitOutline', () => {
         .normalize()
         .applyQuaternion(new THREE.Quaternion(...p.quaternion).invert());
     expect(seen(pose).angleTo(seen(start))).toBeLessThan(1e-6);
+  });
+});
+
+describe('lastBy', () => {
+  it('works a value out again only when its key changes', () => {
+    const compute = vi.fn((n: number) => n * 2);
+    const memo = lastBy(compute);
+    expect(memo('a', 1)).toBe(2);
+    expect(memo('a', 1)).toBe(2);
+    expect(compute).toHaveBeenCalledTimes(1);
+    expect(memo('b', 3)).toBe(6);
+    expect(compute).toHaveBeenCalledTimes(2);
+  });
+
+  it('forgets on reset', () => {
+    const compute = vi.fn((n: number) => n);
+    const memo = lastBy(compute);
+    memo('a', 1);
+    memo.reset();
+    memo('a', 1);
+    expect(compute).toHaveBeenCalledTimes(2);
   });
 });

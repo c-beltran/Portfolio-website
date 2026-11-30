@@ -23,6 +23,7 @@ import { isSpin } from '@/lib/spin/spin';
 import {
   blendPose,
   fitOutline,
+  lastBy,
   outlineOf,
   presentPose,
   projectedHeight,
@@ -81,7 +82,7 @@ export type Setup = {
  * screen's video and the faces laid on the live badge and card. Movers drives it from effects
  * (setOpen) and from each rendered frame (fit). Test hooks on the canvas, written here: data-open,
  * data-travel and data-clip (the open or last moved), data-travel-<id> for all twelve, data-dim
- * and data-dim-<mover>, data-settled, data-fit, data-open-mix, data-textures, and data-spin and
+ * and data-dim-<mover>, data-settled, data-fit, data-outline (the open object's outline once out), data-open-mix, data-textures, and data-spin and
  * data-spin-turn (the visitor's spin: turning or at rest, and how far it is turned, in radians).
  */
 export class MomentRig {
@@ -108,6 +109,18 @@ export class MomentRig {
   /** Each mover's points at its opened pose, in its pivot's axes; and its last fit, by its inputs. */
   private outlines = new Map<MoverId, number[][]>();
   private fits = new Map<MoverId, { key: string; pose: Pose }>();
+  /** The data-outline hook's value, by the fit and pose it was worked out for. */
+  private outlineHook = lastBy(
+    (o: {
+      id: MoverId;
+      cam: THREE.Camera;
+      view: { width: number; height: number };
+      pose: Pose;
+    }) => {
+      const r = outlineOf(o.cam as THREE.PerspectiveCamera, o.view, this.outline(o.id), o.pose);
+      return [r.left, r.top, r.right, r.bottom].map((v) => v.toFixed(1)).join(',');
+    },
+  );
 
   constructor(private s: Setup) {
     this.mixer = new THREE.AnimationMixer(s.scene);
@@ -215,6 +228,7 @@ export class MomentRig {
     this.s.canvas.dataset.textures = String(this.s.renderer.info.memory.textures);
     const c = this.s.canvas.getBoundingClientRect();
     const focalPx = (cam.projectionMatrix.elements[5]! * view.height) / 2;
+    let outlined = false;
     for (const id of MOVER_IDS) {
       const m = this.movers[id];
       const box = document
@@ -268,13 +282,17 @@ export class MomentRig {
         pose = this.spun(pose, local, new THREE.Quaternion(...live.spin.q), cam);
       m.pivot.position.fromArray(pose.position);
       m.pivot.quaternion.fromArray(pose.quaternion);
-      // data-outline: where the open object's outline lies on the canvas once it is out (for tests)
+      // data-outline: where the open object's outline lies on the canvas once it is out (for
+      // tests), worked out only when the fit or the pose changes
       if (id === this.open && this.moments[id].travel === 1 && this.moments[id].clip === 1) {
-        const o = outlineOf(cam, view, this.outline(id), pose);
-        this.s.canvas.dataset.outline = [o.left, o.top, o.right, o.bottom]
-          .map((v) => v.toFixed(1))
-          .join(',');
+        const key = `${id}|${this.fits.get(id)?.key}|${pose.position}|${pose.quaternion}`;
+        this.s.canvas.dataset.outline = this.outlineHook(key, { id, cam, view, pose });
+        outlined = true;
       }
+    }
+    if (!outlined && this.s.canvas.dataset.outline !== undefined) {
+      delete this.s.canvas.dataset.outline;
+      this.outlineHook.reset();
     }
     this.fitLean(c);
     this.placeFace(cam, c);
